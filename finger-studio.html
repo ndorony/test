@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>סטודיו מעקב יד</title>
+    <link rel="stylesheet" href="./games/finger-aim.css">
+</head>
+<body class="fs-page">
+    <main id="finger-lab" class="finger-layer" v-cloak>
+        <section v-if="!open" class="finger-setup">
+            <h1>סטודיו מעקב יד</h1>
+            <p>בדיקה מודרכת של 30 שניות עם אצבע אחת או שתיים. העמידו את המצלמה על משטח יציב מול רקע פשוט ומואר.</p>
+            <p>העיבוד מקומי. אפשר להוריד לוג ולבחור בנפרד אם להקליט וידאו ללא קול.</p>
+            <button type="button" @click="open=true">פתיחת מצלמה לכיול</button>
+        </section>
+        <finger-aim v-else :studio-only="true" @close="open=false"></finger-aim>
+    </main>
+    <script src="./vendor/vue-2.7.16.js"></script>
+    <script src="./games/crystal-arena.js"></script>
+    <script src="./games/hand-landmarks.js"></script>
+<script src="./games/finger-aim.js"></script>
+    <script src="./games/finger-studio.js"></script>
+</body>
+</html>

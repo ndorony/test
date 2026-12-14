@@ -2300,6 +2300,8 @@
             <main ref="root" class="so-game" tabindex="-1" dir="rtl" aria-label="כוח פריצה"
                   :data-phase="phase" :data-render="renderMode" :data-round-kind="roundKind" :data-place="placeId"
                   :class="rootClasses" :style="soTheme.css">
+              <finger-aim v-if="finger && renderMode === 'gl'" :key="currentAppId"
+                          :enabled="phase === 'engaging' && !attemptLocked" @close="finger = false" @calibrated="focusStart" @shot="fingerShot" @aim="fingerAim"></finger-aim>
               <div ref="host" class="so-canvas-host" aria-hidden="true"
                    @pointerdown="onHostPointerDown" @pointermove="onHostPointerMove" @pointerup="onHostPointerUp" @pointercancel="onHostPointerUp"
                    @mousedown="onHostMouseDown" @contextmenu.prevent></div>
@@ -2315,7 +2317,7 @@
                 </div>
                 <div ref="objective" class="so-objective so-objective-off" aria-hidden="true"><i class="so-objective-arrow"></i><span class="so-objective-pin"><span class="so-objective-flag">⚑</span></span><span class="so-objective-label"><b class="so-objective-name">{{ objectiveName }}</b><span ref="objectiveDist" class="so-objective-dist"></span></span></div>
                 <div ref="lockRing" class="so-lock-ring" :class="{'so-lock-on': lockIndex >= 0}"><b v-if="lockIndex >= 0">{{ lockIndex + 1 }}</b></div>
-                <div ref="crosshair" class="so-crosshair" :class="{'so-over': overEnemy}"><i></i><i></i><i></i><i></i><b></b></div>
+                <div v-show="!finger" ref="crosshair" class="so-crosshair" :class="{'so-over': overEnemy}"><i></i><i></i><i></i><i></i><b></b></div>
                 <div ref="hitmarker" class="so-hitmarker" :class="hitmarker ? 'so-hit-' + hitmarker : ''"><span v-if="hitmarker === 'correct'">✓</span></div>
                 <div class="so-vignette"></div>
                 <div ref="fade" class="so-fade" :class="{'so-fading': fading}"></div>
@@ -2396,6 +2398,7 @@
                 <p class="so-goal">פגעו בחייל שמחזיק את התשובה הנכונה</p>
                 <ul v-if="isTouch" class="so-hints"><li>גררו כדי להסתכל · כפתור הירי בימין</li><li>ג׳ויסטיק להליכה · קדימה מוביל למקום הבא</li></ul>
                 <ul v-else class="so-hints"><li>עכבר לכיוון · לחיצה לירי · WASD או חיצים להליכה</li><li>1–4 ננעלים על חייל · G קדימה · M מפה · Esc השהיה</li></ul>
+                <button v-if="renderMode === 'gl' && !finger" type="button" class="finger-toggle" @click="finger = true">הצבעה באצבע · מצלמה</button>
                 <p v-if="phase === 'loading'" class="so-loading">טוען ציוד…</p>
                 <button v-else ref="start" type="button" class="so-start" @click="start($event)" @pointerdown="noteStartPointer">התחילו</button>
               </section>
@@ -2403,6 +2406,7 @@
               <section v-if="phase === 'paused'" class="so-paused" aria-labelledby="so-pause-title">
                 <h2 id="so-pause-title">המשחק מושהה</h2>
                 <p>{{ aimMode === 'locked' ? 'לחצו כדי לחזור ולכוון' : 'אפשר להמשיך כשמוכנים' }}</p>
+                <button v-if="renderMode === 'gl' && !finger" type="button" class="finger-toggle" @click="finger = true">הצבעה באצבע · מצלמה</button>
                 <button ref="resume" type="button" class="so-resume" @click="resume($event)">המשך</button>
               </section>
 
@@ -2449,6 +2453,7 @@
                     quality: 2,
                     reducedMotion: false,
                     aimMode: 'cursor',
+                    finger: false,
                     isTouch: false,
                     portrait: false,
                     lowHeight: false,
@@ -2678,6 +2683,7 @@
                 },
                 setPhase: function (p) {
                     this.phase = p;
+                    if (p === 'lost') this.finger = false;
                     this.syncSched();
                 },
                 // The squad/boss scheduler clock runs only in engaging and wrong.
@@ -3348,7 +3354,16 @@
                     if (so.subLineTimer) this.clearOwnTimeout(so.subLineTimer);
                     so.subLineTimer = this.ownTimeout(() => { so.subLineTimer = null; this.subLine = ''; }, C.map.toastMs);
                 },
+                fingerAim: function (point) {
+                    this._so.fingerAim = point;
+                },
+                fingerShot: function (point) {
+                    const so = this._so;
+                    if (!this.finger || so.destroyed || this.renderMode !== 'gl') return;
+                    this.fire({aimPx: {x: point.x * so.view.w, y: point.y * so.view.h}, token: this.questionToken});
+                },
                 requestLock: function () {
+                    if (this.finger) return;
                     const so = this._so, canvas = so.canvas;
                     so.wantLock = false;
                     if (!canvas || !canvas.requestPointerLock || !global.document || !('pointerLockElement' in global.document)) return;
@@ -3462,6 +3477,7 @@
                 continueInDom: function () {
                     const so = this._so;
                     if (this.phase !== 'lost' && this.phase !== 'loading') return false;
+                    this.finger = false;
                     this.renderMode = 'dom';
                     so.restoring = false;
                     this.cancelAutopilot();
@@ -5407,6 +5423,15 @@
                     const hipX = portrait ? 0.15 : 0.23, hipY = portrait ? -0.24 : -0.2;
                     rig.position.set(hipX * (1 - a), hipY + 0.11 * a, -0.6 + 0.16 * a + so.vmKick * 0.6);
                     rig.rotation.set(0.04 + so.vmKick * 2.2, 0.09 * (1 - a), -0.05 * (1 - a));
+                    // camera aim turns the gun toward the finger's reticle
+                    if (so.vmCamera && (so.fingerYaw || so.fingerPitch || (this.finger && so.fingerAim))) {
+                        const turn = this.finger && so.fingerAim ? global.fingerGunAngles(so.fingerAim, so.vmCamera.fov, so.vmCamera.aspect, rig.position) : {yaw: 0, pitch: 0};
+                        const follow = Math.min(1, dt * 14);
+                        so.fingerYaw = (so.fingerYaw || 0) + (turn.yaw - (so.fingerYaw || 0)) * follow;
+                        so.fingerPitch = (so.fingerPitch || 0) + (turn.pitch - (so.fingerPitch || 0)) * follow;
+                        rig.rotation.x += so.fingerPitch;
+                        rig.rotation.y += so.fingerYaw;
+                    }
                     if (so.muzzle) {
                         const on = nowMs() < so.muzzleUntil;
                         so.muzzle.material.opacity = on ? 1 : 0;
