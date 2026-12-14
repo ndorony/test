@@ -1,0 +1,107 @@
+[v-cloak] {display:none}
+.fs-page {background:#081727; margin:0; font:16px Arial,sans-serif}
+.fs-page .finger-setup {display:flex; flex-direction:column; align-items:center; justify-content:safe center}
+.fs-page .finger-setup video {width:min(480px,90%); max-height:48vh}
+.fs-page .finger-layer {position:fixed}
+.finger-layer .fs-panel {background:#081727; color:white; font:16px/1.4 Arial,sans-serif}
+.fs-panel header {display:flex; align-items:center; justify-content:center; gap:12px}
+.fs-panel strong {color:#69ead6}
+.fs-panel .fs-rec {color:#ffae53}
+.finger-layer .fs-panel canvas {display:block; width:min(100%,820px); max-height:48%; object-fit:contain; margin:6px auto; border-radius:10px}
+.fs-task {background:#15344a; border-radius:10px; padding:8px; max-width:800px; margin:auto}
+.fs-task b {color:#ffed58; margin-inline-end:10px}
+.finger-layer .fs-panel button:hover {background:#215171}
+.finger-layer .fs-panel button {margin:4px}
+.finger-layer .fs-panel p {font-size:15px}
+.finger-layer {position:absolute; inset:0; pointer-events:none; z-index:25; color:#fff}
+.finger-setup {
+    position:absolute; inset:0; pointer-events:auto; background:#091526f5;
+    padding:12px; text-align:center; overflow:auto; touch-action:pan-y;
+}
+.finger-setup p {max-width:36em; margin:8px auto; font:600 16px/1.35 Arial,sans-serif; color:white}
+.finger-setup.finger-loading {
+    inset:auto; left:50%; top:50%; transform:translate(-50%,-50%); width:max-content; max-width:calc(100% - 32px);
+    display:flex; align-items:center; gap:12px; padding:8px 12px; border-radius:14px; box-shadow:0 4px 18px #0008;
+}
+.finger-loading p {margin:0}
+.finger-spinner {
+    display:inline-block; width:18px; height:18px; margin-inline-end:10px; vertical-align:-4px;
+    border:3px solid #ffffff55; border-top-color:#ffdf4d; border-radius:50%; animation:finger-spin .8s linear infinite;
+}
+@keyframes finger-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce) {.finger-spinner {animation:none; border-top-color:#ffffff55}}
+.finger-setup video {display:block; margin:auto; max-width:90%; max-height:32%; transform:scaleX(-1)}
+.finger-layer button,.so-game .finger-toggle,.range-tools button,.range-tools select.browser-default {
+    background:#102439; color:#fff; border:1px solid #9dbdd7; border-radius:12px;
+    padding:6px 10px; min-height:44px; min-width:44px; flex-shrink:0; font: bold 14px/1.2 Arial,sans-serif;
+    cursor:pointer; pointer-events:auto; width:auto; height:auto; margin:2px;
+}
+.finger-layer button:focus-visible,.so-game .finger-toggle:focus-visible,
+.range-tools :focus-visible,.range-board :focus-visible,.shooter-overlay:focus-visible {outline:3px solid #ffdb52; outline-offset:-4px; box-shadow:0 0 0 3px #171527}
+.finger-tools,.range-tools {
+    display:flex; justify-content:center; position:absolute; bottom:5px; left:50%;
+    transform:translateX(-50%); width:max-content; max-width:98%; z-index:14;
+}
+.finger-tools {bottom:auto; top:0}
+.shooter-area .finger-tools {top:auto; bottom:6px; left:4px; transform:none}
+.range-finger .range-tools {left:auto; right:4px; transform:none}
+.finger-dot {
+    position:absolute; width:30px; height:30px; transform:translate(-50%,-50%);
+    border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 2px #081124,inset 0 0 0 2px #081124;
+}
+.finger-dot:after {content:''; position:absolute; inset:9px; background:#ffdf4d; border-radius:50%; box-shadow:0 0 0 2px black}
+/* Three sets display:block inline on its canvas. */
+.shooter-area.range-flat > canvas {display:none !important}
+.range-flat .shooter-hud-ammo,.shooter-area.range-flat:after {display:none}
+.shooter-area.range-flat {background:linear-gradient(#2588b7,#b4ebf7 83%,#67b289 83%)}
+.range-board {
+    position:absolute; inset:100px 4% 64px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:repeat(2,minmax(0,1fr)); gap:14px; justify-items:center;
+}
+.range-load {
+    position:absolute; z-index:2; top:50%; transform:translateY(-50%);
+    padding:8px 16px; border-radius:10px; background:#132139; color:white;
+}
+.range-board button {
+    position:relative; width:min(100%,210px); border-radius:50% 50% 48% 48%;
+    background:#af1846; border:2px solid #fff; color:white; font:bold clamp(15px,2vw,22px)/1.15 Arial;
+    padding:4px 8%; cursor:pointer; overflow-wrap:anywhere; box-shadow:inset 0 -8px #0002;
+}
+.range-board button:nth-of-type(2){background:#17539c}
+.range-board button:nth-of-type(3){background:#086354}
+.range-board button:nth-of-type(4){background:#682494}
+.range-board button:after {content:''; position:absolute; top:100%; left:calc(50% - 7px); border:7px solid transparent; border-bottom-color:inherit}
+.range-board bdi {position:relative; display:block; max-height:100%; overflow:auto}
+.shooter-area.range-finger .shooter-hud-ammo {bottom:56px}
+.shooter-area .range-tools ~ .shooter-overlay {padding-bottom:48px}
+.range-tools ~ .shooter-hud-top {width:calc(100% - 150px)}
+.range-tools ~ .shooter-hud-top .audio-prompt-text {width:auto; min-width:48px; max-width:100%; height:auto; min-height:42px; padding:5px 12px; border-radius:20px; overflow-wrap:anywhere}
+.range-tools ~ .shooter-hud-top .shooter-question {max-height:72px; overflow:auto; vertical-align:top}
+.range-tools ~ .shooter-hud-top .shooter-hud-message:not(:empty) {display:inline-block; color:white; background:#132139; border-radius:8px; padding:3px 8px; margin:2px}
+.range-touch .range-tools {bottom:74px}
+.range-touch .shooter-touch-controls {padding:0 6px}
+.range-touch .shooter-touch-btn {padding:0 12px}
+.range-finger .finger-tools {max-width:calc(100% - 110px)}
+.range-finger .finger-tools button {min-width:0; flex-shrink:1}
+.so-game .finger-tools {top:auto; bottom:0}
+.so-game:not([data-phase="paused"]):not([data-phase="briefing"]) .finger-tools {display:none}
+.range-flat .shooter-hud-top .shooter-question {max-height:54px}
+.range-flat .shooter-hud-top {top:6px}
+.range-flat .shooter-hud-top .audio-prompt-text {min-height:28px}
+.range-flat .shooter-hud-top .shooter-hud-message:not(:empty) {font-size:16px; line-height:20px; min-height:0}
+.range-flat .shooter-hud-top .shooter-hud-message {display:block; margin:auto}
+.range-flat .shooter-hud-top .shooter-question {padding:3px 8px}
+.range-board button:before {content:""; position:absolute; top:9%; left:22%; width:16%; height:9%; border-radius:50%; background:#fff5; transform:rotate(-18deg)}
+.range-board button:focus-visible {outline-offset:0}
+
+@media(max-width:640px),(max-height:500px) {
+    .range-tools button,.finger-tools button,.range-tools select.browser-default {padding:5px; font-size:13px}
+    .range-tools ~ .shooter-hud-top .shooter-question {font-size:1.1rem; padding:5px 9px; max-width:57vw; overflow-wrap:anywhere}
+    .range-tools ~ .shooter-hud-top .shooter-hud-message {font-size:1rem; margin-top:2px}
+    .range-tools ~ .shooter-overlay p {margin:4px}
+    .range-tools ~ .shooter-overlay h5 {font-size:1.2rem}
+    .range-board {inset:92px 3% 64px}
+}
+@media(min-width:700px) and (max-height:560px) {
+    .range-board {grid-template-columns:repeat(4,minmax(0,1fr)); grid-template-rows:1fr}
+}

@@ -1788,14 +1788,32 @@ var WordLinkComponent = Vue.component('word-link', Vue.extend({
 // The question is shown above the game area; the answers hang on balloons.
 // Hit the right balloon to pop it - the rest fly away. Wrong balloon pops
 // and respawns. Right mouse button (or the touch button) zooms in (ADS).
+// Balloon size relative to the base geometry, and the gap between lanes.
+const BALLOON_SCALE = 1.25, BALLOON_SPACING = 4.4;
 var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
     template: `
     <div class="container">
         <div class="row">
-            <div class="shooter-area" ref="shooterArea">
+            <div class="shooter-area" ref="shooterArea" :style="{cursor: cursorPlay && !finger && graphics !== 'basic' ? 'crosshair' : ''}" :class="{'range-flat': graphics === 'basic', 'range-finger': finger, 'range-touch': started && isTouch && !finger && graphics !== 'basic'}">
+                <div class="range-tools" v-show="!locked" dir="rtl">
+                    <button v-if="!finger" type="button" @click="enableFinger">הצבעה באצבע · מצלמה</button>
+                    <select class="browser-default" aria-label="איכות גרפיקה" :value="graphics" @change="setGraphics($event.target.value)">
+                        <option value="basic">בסיסית · 2D</option>
+                        <option value="standard" :disabled="noGL">גרפיקה רגילה · 3D</option>
+                        <option value="high" :disabled="noGL">גבוהה · 3D</option>
+                    </select>
+                </div>
+                <finger-aim v-if="finger" :key="currentAppId" :enabled="!ended && !reloading"
+                            @close="finger = false" @shot="fingerShot" @aim="fingerAim"></finger-aim>
+                <div v-if="graphics === 'basic'" class="range-board" :aria-busy="String(reloading)">
+                    <span v-if="reloading" class="range-load" role="status">טעינה…</span>
+                    <button v-for="(item,i) in targets" :key="i" type="button" :data-slot="i"
+                            :disabled="ended || reloading || item.popped" :style="{visibility:item.popped?'hidden':'visible'}"
+                            @click="flatShot(i)"><bdi>{{ item.text }}</bdi></button>
+                </div>
                 <div class="shooter-hud-top">
-                    <div class="shooter-question" v-html="exercise"></div>
-                    <div class="shooter-hud-message"
+                    <div class="shooter-question" dir="auto" v-html="exercise"></div>
+                    <div class="shooter-hud-message" role="status"
                          v-bind:class="{ 'error': message.error, 'success': message.success }">{{ message.value }}</div>
                 </div>
                 <div class="shooter-hud-score">⭐ {{ score }}</div>
@@ -1806,19 +1824,20 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
                     <span class="shooter-ammo-reserve">∞</span>
                     <span class="shooter-ammo-state">{{ reloading ? 'LOADING' : magazineState }}</span>
                 </div>
-                <div class="shooter-hud-gun" v-if="gunCount > 1" @click="switchGun">🔫 {{ gunName }}<span class="shooter-gun-hint" v-if="!isTouch">G — החלף</span></div>
+                <div class="shooter-hud-gun" v-if="gunCount > 1 && graphics !== 'basic' && !finger" @click="switchGun">🔫 {{ gunName }}<span class="shooter-gun-hint" v-if="!isTouch">G — החלף</span></div>
                 <a class="shooter-fullscreen-btn" @click="toggleFullscreen"><i class="material-icons">fullscreen</i></a>
                 <div class="shooter-hud-progress" v-if="progress && progress.total">
                     <div class="shooter-hud-progress-fill"
                          :style="{width: (progress.progress / progress.total * 100) + '%'}"></div>
                 </div>
-                <div class="shooter-crosshair" v-show="!scoped"></div>
+                <div class="shooter-crosshair" v-show="!scoped && !finger && !cursorPlay && graphics !== 'basic'"></div>
                 <div class="shooter-scope" v-show="scoped"></div>
                 <div class="shooter-hitmarker" v-show="hitMarker">✕</div>
-                <div class="shooter-overlay" v-show="(!isTouch && !locked) || (isTouch && !started)" @click="startGame">
+                <div class="shooter-overlay" role="button" tabindex="0" @keydown.enter.prevent="startGame" @keydown.space.prevent="startGame"
+                     v-show="graphics !== 'basic' && !finger && ((!isTouch && !locked && !cursorPlay) || (isTouch && !started))" @click="startGame">
                     <div v-if="!isTouch">
                         <h5>לחץ כאן כדי לאחוז ברובה</h5>
-                        <p>המשחק יעבור למסך מלא | הזז את העכבר כדי לכוון</p>
+                        <p>הזז את העכבר כדי לכוון · אם העכבר חופשי, לחץ ישירות על בלון</p>
                         <p>קליק שמאלי — ירי | קליק ימני (החזק) — כוונת</p>
                         <p>ESC — שחרור העכבר</p>
                     </div>
@@ -1827,7 +1846,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
                         <p>גרור כדי לכוון | 🔫 ירי | 🎯 זום</p>
                     </div>
                 </div>
-                <div v-if="isTouch" class="shooter-touch-controls">
+                <div v-if="started && isTouch && !finger && graphics !== 'basic'" class="shooter-touch-controls">
                     <a class="btn-large shooter-touch-btn green darken-1" v-if="gunCount > 1" @touchstart.prevent="switchGun">🔁</a>
                     <a class="btn-large shooter-touch-btn amber darken-2" @touchstart.prevent="reloadMagazine">R</a>
                     <a class="btn-large shooter-touch-btn red" @touchstart.prevent="shoot">🔫 ירי</a>
@@ -1844,7 +1863,8 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         return {
             title: '',
             list: [],
-            locked: false,
+            locked: false, cursorPlay: false, finger: false, noGL: false,
+            graphics: 'standard', targets: [],
             ads: false,
             // scoped = the ADS raise + zoom animation has finished. For weapons with
             // a scope we then hide the gun and show a full "through the scope" overlay.
@@ -2116,7 +2136,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             };
 
             const registerGun = (model, name, label, cfg) => {
-                if (!this._g || !g.gun) return;
+                if (this._g !== g || !g.gun) return;
                 cfg = cfg || {};
                 const imported = this.normalizeLoadedModel(this.cloneLoadedModel(model), cfg.size || 0.9);
                 imported.name = name;
@@ -2172,7 +2192,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
                 model => registerGun(model, 'ImportedSniperRifle', 'רובה צלפים', { size: 1.4, pos: [0, -0.044, -1.023], scope: true, adsPos: [0, -0.062, -0.3] }));
 
             load('target', 'assets/models/shooter/target.glb', model => {
-                if (!this._g) return;
+                if (this._g !== g) return;
                 g.targetAnchors.forEach(anchor => {
                     const target = this.normalizeLoadedModel(this.cloneLoadedModel(model), 2.25);
                     target.position.copy(anchor.position);
@@ -2183,7 +2203,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             });
 
             load('crate', 'assets/models/shooter/crate.glb', model => {
-                if (!this._g) return;
+                if (this._g !== g) return;
                 g.crateAnchors.forEach(anchor => {
                     const crate = this.normalizeLoadedModel(this.cloneLoadedModel(model), anchor.scale * 1.35);
                     crate.position.copy(anchor.position);
@@ -2254,6 +2274,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
                         ' gl_FragColor = vec4(mix(bottom, top, pow(max(h, 0.0), 0.55)), 1.0); }',
                 })
             );
+            g.sky = sky;
             g.scene.add(sky);
 
             // Sun glow sprite high in the sky
@@ -2335,6 +2356,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             );
             wall.position.set(0, 3, -15);
             wall.receiveShadow = true;
+            g.wall = wall;
             g.scene.add(wall);
             const wallTop = new THREE.Mesh(new THREE.BoxGeometry(30.6, 0.5, 0.5), woodMat);
             wallTop.position.set(0, 6.2, -15);
@@ -2657,13 +2679,13 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
 
             // New balloons inflate on the ground next to their post, then
             // float up to their place like helium (animated in animate())
-            const groundY = 1.15;
+            const groundY = 1.15 * BALLOON_SCALE;
             group.position.set(x, groundY, z);
             group.scale.setScalar(0.01);
             g.scene.add(group);
 
             const rec = {
-                group: group, sphere: sphere, sprite: sprite, string: string, post: post, shadow: shadow,
+                group: group, sphere: sphere, knot: knot, sprite: sprite, string: string, post: post, shadow: shadow,
                 color: color, text: text, isCorrect: isCorrect,
                 x: x, z: z, baseY: baseY, groundY: groundY,
                 phase: Math.random() * Math.PI * 2,
@@ -2681,6 +2703,9 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
 
         // Free GPU resources owned by a single balloon (label texture, string)
         disposeBalloon: function(rec) {
+            if (rec.disposed) return;
+            rec.disposed = true;
+            rec.string.material.dispose();
             rec.sprite.material.map.dispose();
             rec.sprite.material.dispose();
             rec.string.geometry.dispose();
@@ -2690,7 +2715,9 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         clearBalloons: function() {
             const g = this._g;
             g.balloons.forEach(b => {
+                if (!b.group) return;
                 g.scene.remove(b.group);
+                b.post.geometry.dispose();
                 g.scene.remove(b.post);
                 if (b.shadow) g.scene.remove(b.shadow);
                 this.disposeBalloon(b);
@@ -2729,19 +2756,24 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             );
 
             this.clearBalloons();
+            this.targets = entries.map(e => ({text: e.text, popped: false}));
+            if (this.graphics === 'basic' && !this.ammoInMag) this.reloadMagazine();
             const n = entries.length;
             entries.forEach((entry, i) => {
-                const x = (i - (n - 1) / 2) * 3.4;
+                const x = (i - (n - 1) / 2) * BALLOON_SPACING;
                 const z = -11 - Math.random() * 1.5;
                 const y = 2.6 + Math.random() * 1.6;
-                this.makeBalloon(entry.text, entry.isCorrect, x, z, y, i * 0.12);
+                if (this.graphics === 'basic') g.balloons.push({...entry, x, z, baseY: y, state: 'idle'});
+                else this.makeBalloon(entry.text, entry.isCorrect, x, z, y, i * 0.12);
             });
+            if (this.graphics === 'high') BalloonFestival.apply(g, true);
             this.message = {};
             this.ended = false;
         },
 
         spawnParticles: function(position, color) {
             const g = this._g;
+            if (this.graphics === 'high') BalloonFestival.burst(g,position);
             // Rubber shreds of the popped balloon
             const shredCount = g.quality === 2 ? 16 : 9;
             for (let i = 0; i < shredCount; i++) {
@@ -2879,10 +2911,68 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             }, 900);
         },
 
-        shoot: function() {
+        enableFinger: function() {
+            this.finger = true;
+            this.cursorPlay = false;
+            this.ads = this.scoped = false;
+            if (!this.noGL) {
+                this._g.yaw = this._g.pitch = 0;
+                this.onResize();
+            }
+        },
+
+        setGraphics: function(level) {
+            const g = this._g;
+            if (!g || this.noGL || level === this.graphics) return;
+            this.graphics = level;
+            this.cursorPlay = false;
+            this.ads = this.scoped = false;
+            this._lastTouch = null;
+            if (level === 'basic') {
+                cancelAnimationFrame(g.raf);
+                g.raf = null;
+                if (!this.ammoInMag) this.reloadMagazine();
+                return;
+            }
+            // Materialize a round generated in 2D without re-rolling its options.
+            if (g.balloons.some(b => !b.group && b.state === 'idle')) {
+                const saved = g.balloons;
+                g.balloons = [];
+                saved.forEach((b,i) => {
+                    if (b.state === 'idle') this.makeBalloon(b.text, b.isCorrect, b.x, b.z, b.baseY, i * .12);
+                    else g.balloons.push(b);
+                });
+            }
+            BalloonFestival.apply(g, level === 'high');
+            if (g.raf === null && !this._offscreen) this.animate();
+        },
+
+        fingerAim: function(point) {
+            this._fingerAim = point;
+        },
+
+        fingerShot: function(point) {
+            if (!this.finger) return;
+            if (this.graphics !== 'basic') return this.shoot(point);
+            const area = this.$refs.shooterArea;
+            const r = area.getBoundingClientRect();
+            const el = document.elementFromPoint(r.left + r.width * point.x, r.top + r.height * point.y);
+            const button = el && el.closest('[data-slot]');
+            if (button && area.contains(button)) this.flatShot(Number(button.dataset.slot));
+        },
+
+        flatShot: function(i) {
+            if (this.graphics !== 'basic') return;
+            const b = this._g.balloons[i];
+            if (b && b.state === 'idle') this.shoot(null, b);
+        },
+
+        shoot: function(point, flat) {
             const g = this._g;
             if (!g) return;
-            if (!this.isTouch && !this.locked) return;
+            const aimed = point && point.shot && (this.finger || this.cursorPlay);
+            if (!flat && !aimed && !this.isTouch && !this.locked) return;
+            if (flat && this.ended) return;
             if (this.reloading) return;
             if (this.ammoInMag <= 0) {
                 this.playEmptySound();
@@ -2893,18 +2983,25 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
 
             this.ammoInMag -= 1;
             this.updateMagazineState();
+            if (flat) {
+                this.hitBalloon(flat);
+                if (!this.ammoInMag && !this.ended) this.reloadMagazine();
+                return;
+            }
             g.recoil = 1;
             g.flash.visible = true;
             g.flash.material.rotation = Math.random() * Math.PI * 2;
-            setTimeout(() => { if (this._g) this._g.flash.visible = false; }, 60);
+            clearTimeout(this._flashTimer);
+            this._flashTimer = setTimeout(() => { if (this._g) this._g.flash.visible = false; }, 60);
             this.playShotSound();
 
             if (this.ended) return;
 
             // Camera kick upwards, like a real rifle
-            g.pitch = Math.min(1.2, g.pitch + (this.ads ? 0.004 : 0.012));
+            if (!aimed && !this._motion.matches) g.pitch = Math.min(1.2, g.pitch + (this.ads ? 0.004 : 0.012));
 
-            g.raycaster.setFromCamera(new THREE.Vector2(0, 0), g.camera);
+            const aim = aimed ? new THREE.Vector2(2 * point.x - 1, 1 - 2 * point.y) : new THREE.Vector2(0, 0);
+            g.raycaster.setFromCamera(aim, g.camera);
             const targets = [];
             g.balloons.forEach(b => {
                 if (b.state === 'idle') {
@@ -2914,15 +3011,20 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             const hits = g.raycaster.intersectObjects(targets, false);
             if (!hits.length) return;
 
+            this.hitBalloon(hits[0].object.userData.rec);
+        },
+
+        hitBalloon: function(rec) {
+            if (this.ended || rec.state !== 'idle') return;
+            this.targets[this._g.balloons.indexOf(rec)].popped = true;
             // Hit marker flash at the crosshair
             this.hitMarker = true;
             clearTimeout(this._hitMarkerTimer);
             this._hitMarkerTimer = setTimeout(() => { this.hitMarker = false; }, 130);
 
-            const rec = hits[0].object.userData.rec;
             this.popBalloon(rec);
             if (rec.isCorrect) {
-                this.spawnConfetti(rec.group.position);
+                if (this.graphics !== 'basic' && !this._motion.matches) this.spawnConfetti(rec.group.position);
                 this.onCorrectHit();
             } else {
                 this.onWrongHit(rec);
@@ -2931,7 +3033,8 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
 
         popBalloon: function(rec) {
             rec.state = 'popped';
-            this.spawnParticles(rec.group.position, rec.color);
+            if (!rec.group) return;
+            if (this.graphics !== 'basic' && !this._motion.matches) this.spawnParticles(rec.group.position, rec.color);
             this._g.scene.remove(rec.group);
             if (rec.shadow) this._g.scene.remove(rec.shadow);
             this.disposeBalloon(rec);
@@ -2946,6 +3049,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             // The remaining balloons fly away
             this._g.balloons.forEach(b => {
                 if (b.state === 'idle') {
+                    if (!b.group) { b.state = 'gone'; return; }
                     b.state = 'flying';
                     b.vel = new THREE.Vector3((Math.random() - 0.5) * 1.5, 3.5 + Math.random() * 2, 0);
                     // The string dangles below the balloon instead of stretching to the ground
@@ -2956,7 +3060,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             });
             if (this.reloadProgress()) {
                 this.saveScore();
-                setTimeout(this.createNewQuestion, 1800);
+                this._nextRound = setTimeout(this.createNewQuestion, 1800);
             }
         },
 
@@ -2974,7 +3078,9 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             if (!g) return;
             g.raf = requestAnimationFrame(this.animate);
             const dt = Math.min(g.clock.getDelta(), 0.05);
-            const t = g.clock.elapsedTime;
+            const still = this._motion.matches;
+            const t = still ? 0 : g.clock.elapsedTime;
+            if (this.graphics === 'high') BalloonFestival.animate(g,t);
 
             // Adaptive quality: step down if the device can't keep up
             g.fpsTime += dt;
@@ -2993,14 +3099,19 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             for (let i = g.balloons.length - 1; i >= 0; i--) {
                 const b = g.balloons[i];
                 if (b.state === 'idle') {
-                    if (b.spawnDelay > 0) {
+                    if (still) {
+                        b.group.scale.setScalar(BALLOON_SCALE);
+                        b.group.position.y = b.baseY;
+                        b.spawn = b.rise = 1;
+                        b.spawnDelay = 0;
+                    } else if (b.spawnDelay > 0) {
                         b.spawnDelay -= dt;
                     } else if (b.spawn < 1) {
                         // Inflate on the ground with a slight overshoot (easeOutBack)
                         b.spawn = Math.min(1, b.spawn + dt / 0.4);
                         const k = b.spawn - 1;
                         const scale = Math.max(0.01, 1 + 2.70158 * k * k * k + 1.70158 * k * k);
-                        b.group.scale.setScalar(scale);
+                        b.group.scale.setScalar(scale * BALLOON_SCALE);
                         b.group.position.y = b.groundY;
                     } else if (b.rise < 1) {
                         // Float up to place like a helium balloon (easeInOutSine)
@@ -3025,6 +3136,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
                         b.shadow.material.opacity = 0.08 + heightFactor * 0.13;
                     }
                 } else if (b.state === 'flying') {
+                    if (still) b.group.position.y = 31;
                     b.vel.y += 2 * dt;
                     b.group.position.addScaledVector(b.vel, dt);
                     if (b.shadow) b.shadow.material.opacity = Math.max(0, b.shadow.material.opacity - dt * 0.5);
@@ -3062,7 +3174,10 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             // ADS zoom (FOV) and gun position
             const activeGun = g.gunOptions[g.gunIndex];
             const adsPos = (activeGun && activeGun.adsPos) || g.adsPos;
-            const targetFov = this.ads ? 30 : 75;
+            // Fingers address the whole viewport. Keep outer lanes in view
+            // on a narrow portrait display without changing normal ADS.
+            const fit = 2 * Math.atan(.82 / g.camera.aspect) * 180 / Math.PI;
+            const targetFov = (this.finger || this.cursorPlay) ? Math.max(75, fit) : this.ads ? 30 : 75;
             g.camera.fov += (targetFov - g.camera.fov) * Math.min(1, dt * 10);
             g.camera.updateProjectionMatrix();
             g.gunBase.lerp(this.ads ? adsPos : g.hipPos, Math.min(1, dt * 12));
@@ -3086,6 +3201,13 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
             g.swayY = (g.swayY || 0) * swayDecay;
             g.gun.rotation.x = g.recoil * 0.1 + g.swayY - (g.reloadKick || 0) * 0.32;
             g.gun.rotation.y = g.swayX + (g.reloadKick || 0) * 0.12;
+            // Camera aim turns the gun toward the finger's reticle.
+            const turn = this.finger && this._fingerAim ? fingerGunAngles(this._fingerAim, g.camera.fov, g.camera.aspect, g.gunBase) : {yaw: 0, pitch: 0};
+            const follow = Math.min(1, dt * 14);
+            g.fingerYaw = (g.fingerYaw || 0) + (turn.yaw - (g.fingerYaw || 0)) * follow;
+            g.fingerPitch = (g.fingerPitch || 0) + (turn.pitch - (g.fingerPitch || 0)) * follow;
+            g.gun.rotation.x += g.fingerPitch;
+            g.gun.rotation.y += g.fingerYaw;
             // Subtle idle breathing motion
             g.gun.position.y += Math.sin(t * 1.8) * (this.ads ? 0.0008 : 0.003);
 
@@ -3095,11 +3217,17 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         },
 
         requestLock: function() {
-            this.enterFullscreen();
-            const g = this._g;
-            if (g && g.renderer.domElement.requestPointerLock) {
-                g.renderer.domElement.requestPointerLock();
+            // Fullscreen consumes user activation in Chromium. Request lock
+            // first, with direct cursor shots available even on silent denial.
+            const canvas = this._g.renderer.domElement;
+            this.cursorPlay = true;
+            if (canvas.requestPointerLock) {
+                try {
+                    const pending = canvas.requestPointerLock();
+                    if (pending && pending.catch) pending.catch(() => {});
+                } catch (_) { /* Cursor play is already active. */ }
             }
+            this.enterFullscreen();
         },
 
         // On phones the game starts in fullscreen locked to landscape
@@ -3115,8 +3243,11 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         enterFullscreen: function() {
             const area = this.$refs.shooterArea;
             const request = area.requestFullscreen || area.webkitRequestFullscreen;
-            if (request) {
-                try { request.call(area); } catch (e) {}
+            if (request && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                try {
+                    const pending = request.call(area);
+                    if (pending && pending.catch) pending.catch(() => {});
+                } catch (_) { /* Embedded browsers can refuse fullscreen. */ }
             }
             if (this.isTouch && screen.orientation && screen.orientation.lock) {
                 screen.orientation.lock('landscape').catch(function() {});
@@ -3136,7 +3267,8 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
 
         onFullscreenChange: function() {
             // The element gets its new size only after the transition
-            setTimeout(this.onResize, 100);
+            clearTimeout(this._resizeTimer);
+            this._resizeTimer = setTimeout(this.onResize, 100);
         },
 
         toggleAds: function() {
@@ -3145,6 +3277,7 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
 
         onPointerLockChange: function() {
             this.locked = !!(this._g && document.pointerLockElement === this._g.renderer.domElement);
+            if (this.locked) this.cursorPlay = false;
             if (!this.locked) {
                 this.ads = false;
             }
@@ -3166,6 +3299,12 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         },
 
         onMouseDown: function(event) {
+            if (this.finger || this.graphics === 'basic') return;
+            if (this.cursorPlay && event.button === 0 && event.target === this._g.renderer.domElement) {
+                const rect = event.target.getBoundingClientRect();
+                return this.shoot({shot: true, x: (event.clientX - rect.left) / rect.width,
+                    y: (event.clientY - rect.top) / rect.height});
+            }
             if (!this.locked) return;
             if (event.button === 0) {
                 this.shoot();
@@ -3181,7 +3320,24 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         },
 
         onKeyDown: function(event) {
-            if (!event.key) return;
+            if (!event.key || event.target.tagName === 'SELECT') return;
+            if (this.graphics === 'basic') {
+                if (/^[1-4]$/.test(event.key) && !event.repeat) this.flatShot(Number(event.key)-1);
+                return;
+            }
+            if (this.cursorPlay && event.key === 'Escape') {
+                this.cursorPlay = false;
+                return;
+            }
+            if (this.locked && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.key)) {
+                event.preventDefault();
+                this.applyLook(({ArrowLeft:-12,ArrowRight:12})[event.key] || 0,
+                    ({ArrowUp:-12,ArrowDown:12})[event.key] || 0);
+            }
+            if (event.key === ' ' && !event.repeat && this.locked) {
+                event.preventDefault();
+                this.shoot();
+            }
             const key = event.key.toLowerCase();
             if (key === 'r') {
                 this.reloadMagazine();
@@ -3195,13 +3351,14 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         },
 
         onTouchStart: function(event) {
+            if (this.finger) return;
             if (event.touches.length) {
                 this._lastTouch = { x: event.touches[0].clientX, y: event.touches[0].clientY };
             }
         },
 
         onTouchMove: function(event) {
-            if (!event.touches.length || !this._lastTouch) return;
+            if (this.finger || !event.touches.length || !this._lastTouch) return;
             event.preventDefault();
             const touch = event.touches[0];
             this.applyLook((touch.clientX - this._lastTouch.x) * 2.5, (touch.clientY - this._lastTouch.y) * 2.5);
@@ -3221,19 +3378,43 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
     mounted() {
         this.currentAppId = this.$route.params.currentAppId;
         this.currentApp = getItemById(apps, this.currentAppId);
-        this.reloadProgress();
+        if (!this.reloadProgress()) return;
         this.updateScore();
         this.list = getDataList(this.currentApp.listName);
         this.isTouch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-        if (typeof THREE === 'undefined') {
-            this.message = { value: 'מנוע התלת-ממד לא נטען. בדוק חיבור לאינטרנט ורענן.', error: true };
-            return;
+        this._motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        try {
+            this.initScene();
+        } catch (err) {
+            console.warn('3D unavailable, using 2D', err);
+            this.noGL = true;
+            this.graphics = 'basic';
+            if (this._g && this._g.renderer) {
+                this._g.renderer.domElement.remove();
+                this._g.renderer.dispose();
+            }
+            this._g = {balloons: []};
         }
-
-        this.initScene();
         this.createNewQuestion();
+        document.addEventListener('keydown', this.onKeyDown);
+        if (this.noGL) return;
         this.animate();
+        if (window.IntersectionObserver) {
+            this._rangeObserver = new IntersectionObserver(([entry]) => {
+                const g = this._g;
+                if (!g || !this._rangeObserver) return;
+                this._offscreen = !entry.isIntersecting;
+                if (this._offscreen) {
+                    cancelAnimationFrame(g.raf);
+                    g.raf = null;
+                    this.finger = false;
+                } else if (g.raf === null && this.graphics !== 'basic') {
+                    this.animate();
+                }
+            });
+            this._rangeObserver.observe(this.$refs.shooterArea);
+        }
 
         const canvas = this._g.renderer.domElement;
         document.addEventListener('pointerlockchange', this.onPointerLockChange);
@@ -3242,7 +3423,6 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
         document.addEventListener('mousemove', this.onMouseMove);
         document.addEventListener('mousedown', this.onMouseDown);
         document.addEventListener('mouseup', this.onMouseUp);
-        document.addEventListener('keydown', this.onKeyDown);
         canvas.addEventListener('contextmenu', this.onContextMenu);
         canvas.addEventListener('touchstart', this.onTouchStart, { passive: true });
         canvas.addEventListener('touchmove', this.onTouchMove, { passive: false });
@@ -3250,7 +3430,14 @@ var BalloonShooterComponent = Vue.component('balloon-shooter', Vue.extend({
     },
 
     beforeDestroy() {
-        if (this._g) {
+        if (this._rangeObserver) this._rangeObserver.disconnect();
+        this._rangeObserver = null;
+        clearTimeout(this._resizeTimer);
+        clearTimeout(this._flashTimer);
+        clearTimeout(this._nextRound);
+        if (this._g && this._g.renderer) {
+            this.clearBalloons();
+            BalloonFestival.dispose(this._g);
             cancelAnimationFrame(this._g.raf);
             if (document.pointerLockElement === this._g.renderer.domElement && document.exitPointerLock) {
                 document.exitPointerLock();

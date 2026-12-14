@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-app-cache-v239-shared-games';
+const CACHE_NAME = 'my-app-cache-v245-finger-flick';
 // Third-party libraries, vendored under /vendor at the versions index.html used
 // to pull from unpkg/cdnjs/jsdelivr/gstatic. They are listed first because they
 // are what the app cannot start without: with no internet and no local copy,
@@ -113,7 +113,7 @@ const CORE_ASSETS = [
   "/assets/models/shooter/shooter_models.js",
   "/data.js?v=2",
   "/firebase.js",
-  "/tester.js?v=22",
+  "/tester.js?v=23",
   '/',
   '/index.html',
   '/adventure.html',
@@ -226,6 +226,12 @@ const CORE_ASSETS = [
   '/games/scribble-transition-cycle.css?v=3',
   '/games/crystal-arena.js',
   '/games/crystal-arena.css',
+  '/games/hand-landmarks.js',
+  '/games/finger-aim.js',
+  '/games/finger-studio.js',
+  '/finger-studio.html',
+  '/games/finger-aim.css',
+  '/games/balloon-festival.js',
   '/games/strike-ops.js',
   '/games/strike-ops.css',
   '/tools/scribble-bridge-preview.html',
