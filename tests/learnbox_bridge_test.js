@@ -77,8 +77,10 @@ function makeContext(responder, options) {
         },
     };
     ctx.window = ctx;
+    // Every handler of an event runs, as in a browser.
     ctx.window.addEventListener = (name, handler) => {
-        listeners[name] = handler;
+        const earlier = listeners[name];
+        listeners[name] = earlier ? () => { earlier(); handler(); } : handler;
     };
     vm.createContext(ctx);
     return {ctx, calls, timers, listeners, localStorage};
@@ -778,6 +780,50 @@ async function run() {
         }
         assert.strictEqual(await gate('#/play/mcq/grp-g611-0?x=1'), '/portal/child/learn.html',
             'a game outside the assignment is still sent back');
+    }
+
+    // --- Every answer, wrong ones too, is logged for the parent -------------
+    {
+        let attemptsStatus = 200;
+        const {ctx, calls, localStorage, listeners} = makeContext(call => {
+            if (call.url.indexOf('/child/me') !== -1) return ok(CHILD);
+            if (call.url.indexOf('/attempts/batch') !== -1) return attemptsStatus === 200 ? ok({}) : status(attemptsStatus);
+            return ok({earning: CHILD.earning});
+        });
+        vm.runInContext(BRIDGE, ctx);
+        await settle();
+        const attempts = () => calls.filter(call => call.url.indexOf('/learning/attempts/batch') !== -1);
+        const pending = () => JSON.parse(localStorage.getItem('learnbox.pendingAttempts') || '[]');
+
+        ctx.onLearnBoxAnswer('grp-ch51-0', false, 4, true);  // wrong
+        ctx.onLearnBoxAnswer('grp-ch51-0', true, 4, false);  // the retry
+        ctx.onLearnBoxAnswer('grp-ch51-0', true, 5, false);  // a fresh right answer
+        ctx.onLearnBoxAnswer('grp-ch51-0', false, 6, false); // neither: not an answer
+        await settle();
+        assert.strictEqual(attempts().length, 0, 'a few answers wait for a fuller batch');
+        assert.deepStrictEqual(pending().map(a => [a.item_key, a.correct, a.retry]),
+            [['4', false, false], ['4', true, true], ['5', true, false]],
+            'wrong answers and unpaid retries are logged, non-answers are not');
+        assert.strictEqual(pending()[0].gap_ms, undefined, 'the first answer has no gap');
+        assert.strictEqual(typeof pending()[1].gap_ms, 'number', 'later ones carry the time since the last');
+        assert.strictEqual(events(calls).filter(call => call.body && call.body.events
+            ? call.body.events.some(e => e.item_key === '4') : call.body && call.body.item_key === '4').length, 0,
+            'the retry is still not paid');
+
+        for (let i = 0; i < 7; i++) ctx.onLearnBoxAnswer('grp-ch51-6', true, 10 + i, false);
+        await settle();
+        assert.strictEqual(attempts().length, 1, 'ten answers are sent in one batch');
+        assert.strictEqual(attempts()[0].body.attempts.length, 10);
+        assert.deepStrictEqual(pending(), [], 'a delivered batch is cleared');
+
+        attemptsStatus = 404; // a home server without the route
+        ctx.onLearnBoxAnswer('grp-ch51-6', true, 1, false);
+        await settle();
+        listeners.pagehide();
+        await settle();
+        assert.strictEqual(attempts().length, 2, 'leaving the page sends the rest');
+        assert.strictEqual(attempts()[1].options.keepalive, true);
+        assert.deepStrictEqual(pending(), [], 'a refusal is dropped, never retried');
     }
 
     console.log('learnbox_bridge_test: all assertions passed');

@@ -152,6 +152,109 @@
         scheduleRetry();
     }
 
+    // ---- every answer, for the parent's diagnosis --------------------
+    //
+    // The paid events above say only "accepted"; the app itself keeps just
+    // each word's last five results. To tell knowing from clicking, LearnBox
+    // also keeps every genuine answer — wrong ones and unpaid retries too —
+    // with the time since the previous answer in the same game. It never
+    // pays and nothing waits on it: batched, dropped on a
+    // refusal, and bounded so it can never crowd the app's own storage.
+    var ATTEMPTS_KEY = 'learnbox.pendingAttempts';
+    var MAX_ATTEMPTS = 200;
+    // Sent ten at a time, and whatever is left when the page goes away; no
+    // timer of its own, so an idle tablet sends nothing.
+    var ATTEMPTS_PER_SEND = 10;
+    var attemptsBusy = false;
+    var lastAnswerAt = {};
+
+    function readAttempts() {
+        try {
+            var raw = localStorage.getItem(ATTEMPTS_KEY);
+            var parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+            return [];
+        }
+    }
+
+    function writeAttempts(attempts) {
+        try {
+            if (!attempts.length) {
+                localStorage.removeItem(ATTEMPTS_KEY);
+            } else {
+                localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts.slice(-MAX_ATTEMPTS)));
+            }
+        } catch (error) {
+            // Quota: this answer goes unlogged, the game goes on.
+        }
+    }
+
+    function flushAttempts(final) {
+        if (attemptsBusy || available !== true) {
+            return Promise.resolve();
+        }
+        var pending = readAttempts();
+        if (!pending.length) {
+            return Promise.resolve();
+        }
+        attemptsBusy = true;
+        var text = JSON.stringify({attempts: pending});
+        var drop = function () {
+            var sent = {};
+            pending.forEach(function (attempt) {
+                sent[attempt.event_id] = true;
+            });
+            writeAttempts(readAttempts().filter(function (attempt) {
+                return !sent[attempt.event_id];
+            }));
+        };
+        return fetch(API + '/learning/attempts/batch', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: text,
+            credentials: 'same-origin',
+            keepalive: !!final && text.length < 60000
+        }).then(function (response) {
+            // Taken, or refused for good (no such route at home, no child):
+            // either way resending would never help.
+            if (response.ok || (response.status >= 400 && response.status < 500)) {
+                drop();
+            }
+        }, function () {
+            /* offline: kept for the next round */
+        }).then(function () {
+            attemptsBusy = false;
+        });
+    }
+
+    function recordAttempt(key, item, isCorrect, retried) {
+        var now = Date.now();
+        var attempt = {
+            event_id: uuid(),
+            app_key: key.slice(0, 120),
+            topic: topicForApp(key),
+            item_key: item,
+            correct: !!isCorrect,
+            retry: !!retried,
+            occurred_at: new Date(now).toISOString()
+        };
+        if (lastAnswerAt[key]) {
+            attempt.gap_ms = now - lastAnswerAt[key];
+        }
+        lastAnswerAt[key] = now;
+        window.setTimeout(function () {
+            if (available === false) {
+                return;
+            }
+            var pending = readAttempts().concat([attempt]);
+            writeAttempts(pending);
+            if (pending.length >= ATTEMPTS_PER_SEND) {
+                flushAttempts(false);
+            }
+        }, 0);
+    }
+
     var toastEl = null;
 
     // ---- the LearnBox bar -------------------------------------------
@@ -852,6 +955,9 @@
         } else if (isCorrect) {
             delete missed[key];
         }
+        if ((isCorrect || isWrong) && available !== false) {
+            recordAttempt(key, item, isCorrect, retried);
+        }
         if (!isCorrect || retried || available === false) {
             return;
         }
@@ -899,6 +1005,7 @@
                 available = !!(body && body.child);
                 if (available) {
                     flush();
+                    flushAttempts(false);
                     refreshAssignment();
                     // The bar is a convenience and earning coins is not, so a
                     // DOM that will not take it must never cost the child a
@@ -914,15 +1021,27 @@
                     safely(startStateSync, body.child);
                 } else {
                     writeQueue([]);
+                    writeAttempts([]);
                 }
             })
             .catch(function () {
                 available = false;
                 writeQueue([]);
+                writeAttempts([]);
             });
     }
 
     window.addEventListener('online', flush);
+    window.addEventListener('pagehide', function () {
+        flushAttempts(true);
+    });
+    if (document.addEventListener) {
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') {
+                flushAttempts(true);
+            }
+        });
+    }
     window.addEventListener('hashchange', enforceAssignment);
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', probe);
