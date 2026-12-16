@@ -1390,10 +1390,14 @@ load('apps.js', ';globalThis.apps=apps;');
         });
     })(ctx.apps, null);
     // The English shared-progress groups: ch51 and its listening twin ch51s,
-    // g611 (whose games g611h shares), the ten grade-6 MOE groups and Unit 1.
+    // g611, the grade-6 MOE groups and the shared units in both directions.
     const sharedIds = ['grp-ch51-8', 'grp-ch51s-8', 'grp-g611-14', 'grp-g611h-14'];
     [1, 2, 3, 4, 5].forEach(part => ['e', 'h'].forEach(dir => sharedIds.push('grp-g6p' + part + dir + '-7')));
-    sharedIds.push('grp-unit1-11', 'grp-unit1h-11');
+    sharedIds.push('grp-ch51h-12');
+    ['', 'h'].forEach(dir => {
+        for (let n = 1; n <= 4; n++) sharedIds.push('grp-unit' + n + dir + '-11');
+        for (let n = 2; n <= 5; n++) sharedIds.push('grp-g6u' + n + dir + '-14');
+    });
     assert.deepStrictEqual(found.sort(), ['0_4_8'].concat(sharedIds).sort());
     sharedIds.forEach(id => {
         const app = ctx.getItemById(ctx.apps, id);

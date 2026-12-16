@@ -1,0 +1,6 @@
+{
+  "name": "capture-point-rooms",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "8.21.0" }
+}

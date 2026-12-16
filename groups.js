@@ -393,3 +393,9 @@ function getSharedGroupMenuItems(groupId) {
         link: `/play/${game.appType}/${getSharedGroupAppId(groupId, index)}`,
     }));
 }
+
+// Append once per distinct menu array to preserve existing game IDs.
+const CAPTURE_POINT_GROUP_GAME = {appType: 'capture_point', icon: 'flag', name: 'מבצע כיבוש', title: 'החזירו את האור לאי המעופף!'};
+new Set(Object.values(SHARED_GROUPS).map(group => group.games)).forEach(games => {
+    games.push(CAPTURE_POINT_GROUP_GAME);
+});
