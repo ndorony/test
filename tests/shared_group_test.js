@@ -216,7 +216,27 @@ check('news clear is shared across games', JSON.stringify(run(`getLocalStorage('
 console.log('--- 6. the hebrew-letters group ("otiot") ---');
 check('DATA.hebrewAlphabet has all 27 letters', run(`DATA.hebrewAlphabet.length`) === 27, run(`DATA.hebrewAlphabet.length`));
 const otiotGames = run(`SHARED_GROUPS.otiot.games.length`);
-check('otiot lists 12 games', otiotGames === 12, otiotGames);
+check('otiot lists 13 games', otiotGames === 13, otiotGames);
+check('Capture Point appears once in each shared menu and keeps the group progress key', run(`
+    (() => {
+      const links = new Set();
+      function visit(menu) {
+        const direct = menu.items.map(item => item.link).filter(link => link && link.startsWith('/play/capture_point/grp-'));
+        if (new Set(direct).size !== direct.length) return false;
+        direct.forEach(link => links.add(link));
+        return menu.items.every(item => !item.items || visit(item));
+      }
+      return visit(apps) && Object.entries(SHARED_GROUPS).every(([key, group]) => {
+        const id = getSharedGroupAppId(key, group.games.length - 1);
+        const app = resolveSharedGroupApp(id);
+        return group.games.filter(game => game.appType === 'capture_point').length === 1
+            && app.appType === 'capture_point' && app.listName === group.listName
+            && app.questionType === group.questionType
+            && normalizeSharedGroupKey(id) === getSharedGroupKnowledgeKey(key)
+            && links.has('/play/capture_point/' + id);
+      });
+    })()
+`));
 check('every otiot game has a name + title', run(`SHARED_GROUPS.otiot.games.every(g => g.appType && g.name && g.title)`));
 // a menu button pointing at an unregistered /play/<type>/ route would just dead-end
 const missingRoutes = run(`SHARED_GROUPS.otiot.games.map(g => g.appType)`)

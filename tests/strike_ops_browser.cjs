@@ -40,8 +40,9 @@ const ARTIFACTS = path.join(REPO, 'artifacts/strike-ops');
 const ORIGIN = 'http://127.0.0.1:8767';
 const ROOT = '.so-game';
 const SLICE_IDS = ['0_4_8', 'grp-ch51-8'];
-const FULL_IDS = ['0_33_0_6', '0_33_1_6', '0_34_0_2', '0_34_1_2', '0_45_9', '1_11',
-  'grp-ch51s-8', 'grp-otiot-12', 'grp-g611-14', 'grp-g611h-14',
+const FULL_IDS = ['grp-ch51h-12', 'grp-ch51s-8',
+  ...Array.from({length: 4}, (_, i) => ['', 'h'].map(d => `grp-unit${i+1}${d}-11`)).flat(),
+  ...Array.from({length: 4}, (_, i) => ['', 'h'].map(d => `grp-g6u${i+2}${d}-14`)).flat(), 'grp-g611-14', 'grp-g611h-14',
   ...Array.from({length: 5}, (_, i) => ['e', 'h'].map(d => `grp-g6p${i + 1}${d}-7`)).flat()];
 const FULL = process.argv.includes('--full');
 const onlyArg = process.argv.slice(2).find(s => s.startsWith('--only='));
@@ -702,7 +703,7 @@ check(1, 'Boot / HUD / slice registrations [desktop]', async () => {
   });
   if (FULL) for (const id of FULL_IDS) await withHarness('desktop', async h => {
     await h.enter(id); await h.start();
-    if (['grp-ch51s-8', 'grp-otiot-12'].includes(id)) {
+    if (id === 'grp-ch51s-8') {
       ok(await h.page.locator('.so-replay').isVisible(), 'speech replay');
       await h.state(g => { const original = g.question.action; window.__soTest.replayed = 0; g.question.action = function(...a) { window.__soTest.replayed++; return original.apply(this, a); }; });
       await h.click('.so-replay'); eq(await h.page.evaluate(() => window.__soTest.replayed), 1);

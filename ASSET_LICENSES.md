@@ -128,3 +128,23 @@
 - **Runtime:** three.js r128 and GLTFLoader load the GLBs at runtime; all of them
   are precached by `service-worker.js` (`STRIKE_OPS_ASSETS`). Sounds are
   synthesized with WebAudio; no audio files are added.
+
+## Capture Point (games/capture-point.js, games/capture-point/*.js, games/capture-point.css)
+
+- **Viewmodel weapons:** the embedded `assaultRifle`, `bullpup` and `sniperRifle`
+  models in `assets/models/shooter/shooter_models.js` (Quaternius Ultimate Guns
+  Pack, CC0 1.0; see `assets/models/shooter/ASSET_CREDITS.md`), reused in place as
+  the first-person rifle for each cosmetic loadout. Paint is desaturated at runtime;
+  no files are copied or added.
+- **Reload sound:** `assets/capture-point/audio/rifle-reload.wav` is
+  `assaultriflereload1.wav` from "Gun reload sounds" by SpringySpringo
+  (https://opengameart.org/content/gun-reload-sounds), CC0 1.0, unmodified.
+  Played by `games/capture-point/audio.js`; the synthesized reload is the fallback.
+- **Parked cars:** `assets/capture-point/models/cars/{sedan,hatchback,suv,pickup,van}.glb`
+  from "Free Low Poly Vehicles Pack" by Rgsdev
+  (https://opengameart.org/content/free-low-poly-vehicles-pack), CC0 1.0, converted
+  FBX→GLB with Blender, the pack's `License.txt` copied beside them. Loaded by
+  `games/capture-point/models.js`; the procedural cart is the fallback. Details in
+  `assets/capture-point/CREDITS.md`.
+- **Everything else:** procedural geometry, canvas sprites and WebAudio-synthesized
+  sound; no other audio, texture or model files are added.

@@ -1,0 +1,775 @@
+/* Capture Point. Field HUD: restrained dark glass, one theme-derived highlight
+ * (--cp-hi from CaptureHud.palette) and two fixed team colours. Heading, aim,
+ * scores and the stick keep physical axes; text panels mirror in Hebrew. */
+.cp-game {
+    --pad:max(10px,env(safe-area-inset-top),env(safe-area-inset-bottom),env(safe-area-inset-left),env(safe-area-inset-right));
+    --night:#0d1114;
+    --cp-hi:#d8d2bc;
+    --cp-tint:#14181c;
+    --cp-ink:#0c0e10;
+    --cp-text:#eef0ea;
+    --cp-blue:#3fb6ff;
+    --cp-red:#ff8a2c;
+    --glass:rgba(16,20,24,.84);
+    --ally:#8fe3c0;
+    --warn:#e7a54a;
+    --mono:"Consolas","Cascadia Mono","Courier New",monospace;
+    --head:"Bahnschrift","Segoe UI",Arial,sans-serif;
+    position:fixed; inset:0; z-index:1200; background:var(--night); color:var(--cp-text);
+    overflow:hidden; user-select:none; text-align:center;
+    font:600 16px/1.35 "Segoe UI",Arial,sans-serif; -webkit-tap-highlight-color:transparent;
+}
+.cp-game *, .cp-game *::before,.cp-game *::after {box-sizing:border-box}
+.cp-game h1,.cp-game h2,.cp-game p,.cp-game ol {margin:0; font-family:inherit}
+.cp-game .material-icons {vertical-align:middle; font-size:1.35em; flex-shrink:0}
+.cp-game button,.cp-game summary {
+    display:inline-flex; gap:7px; align-items:center; justify-content:center; font:inherit;
+    min-width:44px; min-height:44px; padding:6px 12px; border-radius:4px; cursor:pointer;
+    color:var(--cp-text); background:var(--glass); border:1px solid rgba(255,255,255,.24);
+    touch-action:manipulation; transition:transform .12s,border-color .12s,background .12s;
+}
+.cp-game button:disabled {opacity:.55; cursor:default}
+.cp-game button:enabled:active {transform:translateY(2px)}
+.cp-game :focus-visible {outline:3px solid var(--cp-hi); outline-offset:3px; box-shadow:0 0 0 6px var(--cp-ink)}
+@media (hover:hover) {
+    .cp-game button:enabled:hover,.cp-game summary:hover {border-color:var(--cp-hi)}
+}
+.cp-game .cp-main {
+    background:var(--cp-hi); color:var(--cp-ink); border-color:var(--cp-hi); font-weight:800;
+    box-shadow:0 3px 14px rgba(0,0,0,.4);
+}
+.cp-game[dir=ltr] .cp-main,.cp-game[dir=ltr] .cp-kicker {text-transform:uppercase; letter-spacing:.06em}
+.cp-game label {color:#c9cdc6; display:grid; grid-template-columns:minmax(0,1fr); gap:6px; font:inherit; text-align:start}
+.cp-game select {
+    background:#0b0e11; color:var(--cp-text); border:1px solid rgba(255,255,255,.3); font:inherit;
+    border-radius:4px; display:block; width:100%; min-width:0; height:45px; padding:6px 12px; margin:0;
+}
+.cp-game input[type=range] {width:100%; min-width:44px; border:0; accent-color:var(--cp-hi)}
+.cp-game .cp-row {display:flex; align-items:center; justify-content:center; gap:12px; flex-wrap:wrap}
+.cp-game .cp-row button {flex-shrink:0}
+.cp-game .cp-row bdi {overflow-wrap:anywhere}
+.cp-scene {display:block; width:100%; height:100%; position:absolute; inset:0; touch-action:none}
+.cp-blue {--team:var(--cp-blue)}
+.cp-red {--team:var(--cp-red)}
+
+/* ---------- pre-match: briefing and loadout ---------- */
+.cp-intro,.cp-modal {
+    position:absolute; inset:0; overflow:auto; overscroll-behavior:contain;
+    padding:var(--pad); display:flex; flex-direction:column; align-items:center;
+}
+.cp-intro {
+    background:linear-gradient(90deg,rgba(9,11,13,.95) 0,rgba(9,11,13,.86) 38%,rgba(9,11,13,.3) 64%,transparent 82%);
+    padding-inline:clamp(16px,5vw,110px);
+    align-items:flex-start;
+}
+.cp-game[dir=rtl] .cp-intro {background:linear-gradient(270deg,rgba(9,11,13,.95) 0,rgba(9,11,13,.86) 38%,rgba(9,11,13,.3) 64%,transparent 82%)}
+.cp-intro::after {
+    content:''; position:fixed; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.022) 0 1px,transparent 1px 3px);
+}
+.cp-tools {position:fixed; top:var(--pad); right:var(--pad); display:flex; gap:8px; z-index:2}
+.cp-launch,.cp-panel {width:min(100%,560px); display:flex; flex-direction:column; margin:auto 0; gap:14px; position:relative; z-index:1}
+.cp-launch {align-items:stretch; text-align:start}
+.cp-kicker {display:flex; gap:9px; align-items:center; justify-content:center; color:var(--cp-hi); font:700 13px var(--mono)}
+.cp-launch .cp-kicker {justify-content:flex-start}
+.cp-rec {width:9px; height:9px; border-radius:50%; background:#e2482e; animation:cp-blink 1.4s steps(2) infinite}
+.cp-launch h1 {font:900 clamp(38px,5vw,72px)/.92 var(--head); letter-spacing:.01em; text-transform:uppercase; text-shadow:0 3px 18px rgba(0,0,0,.6)}
+.cp-launch h1 small {display:block; color:var(--cp-hi); font:700 .28em/1.5 var(--mono); letter-spacing:.42em}
+.cp-game[dir=rtl] .cp-launch h1 {font-family:Arial,sans-serif; font-size:clamp(58px,7vw,110px); line-height:.9}
+.cp-game[dir=rtl] .cp-launch h1 small {letter-spacing:.1em; font-family:Arial,sans-serif; font-size:.26em}
+.cp-intel {font-size:clamp(14px,1.2vw,16px); font-weight:500; color:#dcdfd8; border-inline-start:3px solid var(--cp-hi); padding-inline-start:10px}
+.cp-intel b {color:var(--cp-hi); font:700 12px var(--mono); margin-inline-end:8px; letter-spacing:.1em}
+.cp-rank {display:flex; align-items:center; gap:6px; font:700 13px var(--mono); color:#d9dcd4}
+.cp-rank .material-icons {color:var(--cp-hi)}
+.cp-classes {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px}
+.cp-game .cp-class {
+    flex-direction:column; align-items:stretch; gap:3px; text-align:start; padding:10px 10px 9px; min-height:0;
+    background:linear-gradient(170deg,rgba(28,34,40,.92),rgba(12,15,18,.92)); border-color:rgba(255,255,255,.16);
+    border-top:3px solid rgba(255,255,255,.25); position:relative;
+}
+.cp-class svg {width:100%; height:30px; fill:#cfd3cb; opacity:.85; margin-bottom:3px}
+.cp-class strong {font:800 16px var(--head); letter-spacing:.06em}
+.cp-class small {font-size:12px; font-weight:500; color:#b5b9b2; line-height:1.2}
+.cp-stats {display:grid; gap:3px; margin:6px 0 3px}
+.cp-stats span {display:grid; grid-template-columns:4.6em 1fr; align-items:center; gap:6px}
+.cp-stats em {font:600 10px var(--mono); font-style:normal; color:#a7aba4; text-transform:uppercase}
+.cp-stats b {height:4px; background:rgba(255,255,255,.12); display:block; border-radius:1px; overflow:hidden}
+.cp-stats b i {display:block; height:100%; background:#d9dcd4}
+.cp-perk {font-size:11.5px; font-weight:600; color:#d7dbd2; line-height:1.25}
+.cp-game .cp-class[aria-checked=true] {border-color:var(--cp-hi); border-top-color:var(--cp-hi); background:linear-gradient(170deg,rgba(48,54,52,.95),rgba(16,20,22,.95)); box-shadow:0 0 0 1px var(--cp-hi),0 8px 24px rgba(0,0,0,.45)}
+.cp-class[aria-checked=true] svg,.cp-class[aria-checked=true] strong {fill:var(--cp-hi); color:var(--cp-hi)}
+.cp-class[aria-checked=true] .cp-stats b i {background:var(--cp-hi)}
+.cp-launch .cp-row {width:100%; justify-content:flex-start}
+.cp-launch .cp-solo {flex:1; font-size:clamp(17px,1.6vw,21px); min-height:58px}
+.cp-game .cp-settings {background:transparent; border-color:rgba(255,255,255,.18); font-size:14px; color:#c9cdc6}
+.cp-how {font-size:13px; font-weight:500; color:#c3c7c0; text-align:start}
+
+/* ---------- panels and the study terminal ---------- */
+.cp-modal {background:rgba(6,8,10,.62); justify-content:center}
+.cp-panel {
+    border:1px solid color-mix(in srgb,var(--cp-hi) 45%,transparent); background:var(--cp-tint);
+    padding:clamp(15px,3vw,28px); border-radius:6px; box-shadow:0 18px 60px rgba(0,0,0,.6);
+    animation:cp-pop .18s ease-out; margin:auto;
+}
+.cp-panel h2 {font-weight:800; font-size:clamp(22px,2.8vw,32px); line-height:1.15}
+.cp-panel .cp-main {font-size:18px}
+.cp-more summary {list-style:none; background:transparent}
+.cp-more[open] {display:flex; flex-direction:column; gap:10px; text-align:start}
+.cp-terminal {
+    width:min(100%,740px); border-color:var(--cp-hi);
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px),var(--cp-tint);
+}
+/* Programmatic reading position only. Tab still outlines playback and answer buttons. */
+.cp-terminal h2[tabindex="-1"]:focus {outline:none; box-shadow:none}
+.cp-terminal .cp-kicker {justify-content:flex-start; flex-wrap:wrap}
+.cp-terminal .cp-kicker bdi {margin-inline-start:auto; color:#a7aba4}
+.cp-terminal img {max-width:100%; max-height:18vh; vertical-align:middle}
+.cp-terminal bdi {min-width:0; overflow-wrap:anywhere}
+.cp-game .cp-pair {justify-content:space-between; border-bottom:1px solid rgba(255,255,255,.1); padding:4px 0}
+.cp-capsules {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:10px}
+.cp-capsules .cp-answer {
+    background:#0b0e11; border-color:rgba(255,255,255,.28); border-inline-start:4px solid var(--cp-hi);
+    min-height:62px; font-size:clamp(18px,2vw,23px); padding:10px 12px;
+}
+.cp-capsules .cp-answer.cp-match {opacity:1; background:var(--cp-hi); color:var(--cp-ink); border-color:var(--cp-hi)}
+.cp-capsules .cp-answer.cp-match kbd {color:var(--cp-ink); border-color:var(--cp-ink)}
+.cp-terminal p[role=status] {display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center}
+.cp-terminal.cp-wrong p[role=status] {color:var(--warn)}
+.cp-terminal.cp-correct p[role=status] {color:var(--cp-hi)}
+.cp-answer kbd {border:1px solid rgba(255,255,255,.5); font:700 12px var(--mono); padding:2px 5px; border-radius:3px; color:#cfd3cc}
+.cp-game .cp-cancel {background:transparent; font-size:14px; color:#c9cdc6; align-self:center}
+.cp-cancel kbd {font:700 11px var(--mono); border:1px solid rgba(255,255,255,.4); padding:0 4px; border-radius:3px}
+
+/* ---------- in-match HUD ---------- */
+.cp-hud {position:absolute; inset:0; pointer-events:none; touch-action:none; background:radial-gradient(ellipse at center,transparent 52%,rgba(4,10,16,.35) 100%)}
+.cp-hud button {pointer-events:auto; touch-action:none}
+.cp-hud .material-icons {font-size:19px}
+.cp-glass {background:var(--glass); border:1px solid rgba(255,255,255,.14); border-radius:4px; padding:6px 10px; backdrop-filter:blur(3px)}
+.cp-hud kbd {font:700 12px var(--mono); background:rgba(255,255,255,.88); color:var(--cp-ink); padding:1px 5px; border-radius:3px}
+/* Top centre: score bar, station chips and the compass, always left-to-right. */
+.cp-top {position:absolute; left:50%; top:var(--pad); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:5px; width:min(440px,46vw)}
+.cp-scores {display:flex; align-items:stretch; width:100%; height:34px; filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+.cp-score {flex:1; display:flex; align-items:center; gap:6px; padding:0 8px; background:linear-gradient(180deg,rgba(14,18,22,.92),rgba(14,18,22,.78))}
+.cp-score.cp-blue {clip-path:polygon(0 0,100% 0,100% 100%,10px 100%,0 calc(100% - 10px)); border-bottom:2px solid var(--cp-blue)}
+.cp-score.cp-red {clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%); border-bottom:2px solid var(--cp-red)}
+.cp-score b {font:800 22px/1 var(--mono); color:var(--team); min-width:2.4ch; text-shadow:0 0 12px color-mix(in srgb,var(--team) 50%,transparent)}
+.cp-score span {flex:1; height:6px; background:rgba(255,255,255,.1); border-radius:1px; overflow:hidden; display:flex}
+.cp-score.cp-red span {justify-content:flex-end}
+.cp-score i {display:block; height:100%; background:var(--team); transition:width .4s}
+.cp-clock {min-width:68px; display:grid; place-items:center; font:800 18px var(--mono); background:rgba(8,10,12,.95); color:#f4f4ee; border-bottom:2px solid rgba(255,255,255,.35)}
+.cp-clock.cp-final {color:var(--warn); border-bottom-color:var(--warn); animation:cp-blink 1s steps(2) 3}
+.cp-zones {display:flex; gap:10px}
+.cp-zones span {position:relative; width:34px; height:34px; display:grid; place-items:center; --team:#e8e4d6}
+.cp-zones span.cp-blue {--team:var(--cp-blue)}
+.cp-zones span.cp-red {--team:var(--cp-red)}
+.cp-zones svg {position:absolute; inset:0; transform:rotate(-90deg)}
+.cp-zones circle {fill:rgba(10,13,16,.86); stroke-width:3; stroke-linecap:butt}
+.cp-zones span::before {content:''; position:absolute; inset:3px; border-radius:50%; border:1px solid color-mix(in srgb,var(--team) 60%,transparent)}
+.cp-zones b {position:relative; font:900 15px var(--head); color:var(--team)}
+.cp-zones .cp-contest {animation:cp-pulse .7s ease-in-out infinite alternate}
+.cp-zones .cp-taking::after {content:''; position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); border:4px solid transparent; border-bottom-color:#fff}
+.cp-compass {position:relative; width:100%; display:flex; flex-direction:column; align-items:center; gap:2px}
+.cp-strip {
+    position:relative; width:100%; height:24px; overflow:hidden; background:rgba(8,11,14,.55);
+    -webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent); mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);
+}
+.cp-strip span {position:absolute; top:0; transform:translateX(-50%); font:700 10px var(--mono); color:#c9ccc4; padding-top:7px; text-shadow:0 1px 2px #000}
+.cp-strip span::before {content:''; position:absolute; top:0; left:50%; width:1px; height:5px; background:#c9ccc4}
+.cp-strip span.cp-major {color:#fff; font-size:12px}
+.cp-strip b {position:absolute; top:3px; transform:translateX(-50%); font:900 10px/14px var(--head); width:16px; height:16px; border-radius:50%; background:rgba(10,12,14,.9); border:1.5px solid #e8e4d6; color:#e8e4d6}
+.cp-strip b.cp-blue {border-color:var(--cp-blue); color:var(--cp-blue)}
+.cp-strip b.cp-red {border-color:var(--cp-red); color:var(--cp-red)}
+.cp-compass::after {content:''; position:absolute; top:-3px; left:50%; transform:translateX(-50%); border:4px solid transparent; border-top-color:var(--cp-hi)}
+.cp-compass strong {font:700 10px var(--mono); color:#d9dcd4; text-shadow:0 1px 2px #000}
+.cp-game .cp-pause {position:absolute; top:var(--pad); inset-inline-end:var(--pad); padding:0; width:40px; height:40px; min-height:40px; min-width:40px}
+/* Minimap: inline start, mirrored in Hebrew. */
+.cp-map {position:absolute; top:var(--pad); inset-inline-start:var(--pad); width:170px; height:170px; pointer-events:none;
+    border-radius:50%; box-shadow:0 2px 12px rgba(0,0,0,.5)}
+.cp-map canvas {display:block; width:100%; height:100%; border:0}
+.cp-feed {position:absolute; top:calc(var(--pad) + 50px); inset-inline-end:var(--pad); list-style:none; padding:0; display:flex; flex-direction:column; align-items:flex-end; gap:3px; font-size:13px; max-width:30vw}
+.cp-feed li {display:flex; align-items:center; gap:6px; background:linear-gradient(90deg,transparent,rgba(10,13,16,.85) 18%); padding:2px 8px 2px 20px; border-inline-end:2px solid transparent}
+.cp-game[dir=rtl] .cp-feed li {background:linear-gradient(270deg,transparent,rgba(10,13,16,.85) 18%); padding:2px 20px 2px 8px}
+.cp-feed li.cp-mine {border-inline-end-color:var(--cp-hi)}
+.cp-feed .material-icons {font-size:14px; color:#d9dcd4}
+.cp-feed bdi {max-width:14ch; overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.cp-feed .cp-blue {color:var(--cp-blue)}
+.cp-feed .cp-red {color:var(--cp-red)}
+/* Bottom corners: vitals left, ammo right (physical, like the weapon side). */
+.cp-bar {height:5px; margin-top:4px; background:rgba(255,255,255,.12); border-radius:1px; overflow:hidden}
+.cp-bar span {display:block; height:100%; background:var(--ally); transition:width .15s}
+.cp-vitals {position:absolute; left:var(--pad); bottom:var(--pad); width:230px; text-align:left; display:grid; grid-template-columns:auto 1fr; align-items:center; gap:4px 10px;
+    border-left:2px solid var(--ally); background:linear-gradient(75deg,rgba(14,18,22,.9),rgba(14,18,22,.55))}
+.cp-vitals .cp-bar {margin:0; height:7px}
+.cp-hp b {font:800 26px/1 var(--mono); vertical-align:middle}
+.cp-hp .material-icons {color:var(--ally); font-size:20px}
+.cp-plates {grid-column:1/-1; display:flex; gap:3px}
+.cp-plates i {flex:1; height:5px; background:rgba(160,200,220,.16); transform:skewX(-20deg)}
+.cp-plates i.cp-on {background:#9fd2ec}
+.cp-streaks {grid-column:1/-1; display:flex; align-items:center; gap:6px}
+.cp-streaks > span {display:grid; place-items:center; width:30px; height:30px; border-radius:50%; border:1px solid rgba(255,255,255,.2); color:#7f857c}
+.cp-streaks .cp-ready {color:var(--cp-hi); border-color:var(--cp-hi); box-shadow:0 0 10px color-mix(in srgb,var(--cp-hi) 50%,transparent)}
+.cp-game .cp-emp {min-width:44px; min-height:30px; height:30px; padding:0 6px; border-radius:15px; gap:3px; color:#7f857c}
+.cp-game .cp-emp.cp-ready {color:var(--cp-ink); background:var(--cp-hi); border-color:var(--cp-hi); animation:cp-pulse .8s ease-in-out infinite alternate}
+.cp-emp kbd {font-size:10px!important; padding:0 3px!important}
+.cp-streaks small {font:700 11px var(--mono); color:#a7aba4; margin-left:auto}
+.cp-ammo {position:absolute; right:var(--pad); bottom:var(--pad); min-width:180px; text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:0;
+    border-right:2px solid var(--cp-hi); background:linear-gradient(285deg,rgba(14,18,22,.9),rgba(14,18,22,.55))}
+.cp-ammo small {font:600 11px var(--mono); color:#b5b9b2; text-transform:uppercase; letter-spacing:.08em}
+.cp-ammo b {font:800 40px/1 var(--mono)}
+.cp-ammo div span {font:700 17px var(--mono); color:#b5b9b2; margin-left:4px}
+.cp-ammo .cp-bar {width:100%}
+.cp-ammo.cp-low b,.cp-ammo.cp-low div span {color:var(--warn)}
+.cp-pips {display:flex; gap:2px; width:100%; margin:4px 0}
+.cp-pips i {flex:1; height:6px; transform:skewX(-12deg); background:#ffffff30}
+.cp-pips .cp-ready {background:var(--cp-hi)}
+/* Centre: prompts, capture bar, announcements. */
+.cp-prompts,.cp-notices {
+    position:absolute; display:flex; align-items:center; justify-content:center;
+    left:50%; transform:translateX(-50%); gap:6px; width:max-content; max-width:min(96%,calc(100% - 2*var(--pad) - 480px));
+}
+.cp-prompts {bottom:calc(var(--pad) + 14px); font-size:15px}
+.cp-prompts > * {display:inline-flex; align-items:center; gap:7px}
+.cp-game .cp-interact {font-size:16px; min-height:50px; padding:6px 16px; animation:cp-glow 1.2s ease-in-out infinite alternate}
+.cp-interact kbd {background:var(--cp-ink)!important; color:var(--cp-hi)!important}
+.cp-prompts .cp-warn {border-color:var(--warn); color:#ffe1b0}
+.cp-prompts .cp-warn i {color:var(--warn)}
+.cp-prompts .cp-down {font-weight:700}
+.cp-notices {top:calc(var(--pad) + 130px); flex-direction:column; pointer-events:none}
+.cp-modal ~ .cp-notices {top:4px; font-size:14px}
+.cp-notice {display:flex; align-items:center; gap:7px; border-inline-start:3px solid var(--cp-hi); animation:cp-pop .18s; overflow-wrap:anywhere; font-size:15px}
+.cp-notice i {color:var(--cp-hi)}
+.cp-announce {position:absolute; left:50%; top:24%; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:2px; pointer-events:none;
+    animation:cp-banner .35s cubic-bezier(.2,.9,.3,1.2) both; text-shadow:0 2px 0 rgba(0,0,0,.6),0 0 24px rgba(0,0,0,.5); --team:var(--cp-hi)}
+.cp-announce strong {font:900 clamp(24px,3.4vw,40px)/1.05 var(--head); letter-spacing:.03em; color:#fff; padding:4px 26px;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--team) 38%,rgba(8,10,12,.7)) 20%,color-mix(in srgb,var(--team) 38%,rgba(8,10,12,.7)) 80%,transparent)}
+.cp-game[dir=ltr] .cp-announce strong {text-transform:uppercase}
+.cp-announce small {font:700 13px var(--mono); color:var(--team); letter-spacing:.12em}
+.cp-capbar {position:absolute; left:50%; top:calc(50% + 70px); transform:translateX(-50%); width:min(320px,60vw); display:flex; flex-direction:column; gap:4px; align-items:center; --team:#e8e4d6}
+.cp-capbar.cp-blue {--team:var(--cp-blue)}
+.cp-capbar.cp-red {--team:var(--cp-red)}
+.cp-capbar.cp-contest {--team:#fff}
+.cp-capbar span {font:800 14px var(--head); text-shadow:0 1px 3px #000; color:var(--team); letter-spacing:.04em}
+.cp-capbar b {display:block; height:6px; background:var(--team); align-self:flex-start; box-shadow:0 0 10px color-mix(in srgb,var(--team) 60%,transparent); transition:width .15s}
+.cp-capbar::after {content:''; position:absolute; bottom:0; left:0; right:0; height:6px; background:rgba(255,255,255,.14); z-index:-1}
+.cp-capbar.cp-contest span {animation:cp-blink .6s steps(2) infinite}
+/* Reticle, hit marker, popups and damage direction live around the aim point. */
+.cp-reticle,.cp-hitmark {position:absolute; left:50%; top:50%; width:0; height:0; --gap:7px}
+.cp-reticle i,.cp-hitmark i {position:absolute; background:#f2f2ee; box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.cp-reticle i:nth-child(1) {width:2px; height:9px; left:-1px; bottom:var(--gap)}
+.cp-reticle i:nth-child(2) {width:2px; height:9px; left:-1px; top:var(--gap)}
+.cp-reticle i:nth-child(3) {width:9px; height:2px; top:-1px; right:var(--gap)}
+.cp-reticle i:nth-child(4) {width:9px; height:2px; top:-1px; left:var(--gap)}
+.cp-reticle::after {content:''; position:absolute; left:-1.5px; top:-1.5px; width:3px; height:3px; background:#f2f2ee; box-shadow:0 0 0 1px rgba(0,0,0,.55)}
+.cp-reticle.cp-shot i {background:var(--cp-hi)}
+.cp-reticle.cp-dot i {display:none}
+.cp-reticle.cp-dot::after {background:#ff5a3c; width:4px; height:4px; left:-2px; top:-2px; border-radius:50%}
+.cp-hitmark i {width:2px; height:9px}
+.cp-hitmark i:nth-child(1) {left:-8px; top:-15px; transform:rotate(-45deg)}
+.cp-hitmark i:nth-child(2) {left:6px; top:-15px; transform:rotate(45deg)}
+.cp-hitmark i:nth-child(3) {left:-8px; top:6px; transform:rotate(45deg)}
+.cp-hitmark i:nth-child(4) {left:6px; top:6px; transform:rotate(-45deg)}
+.cp-hitmark.cp-head i {background:#ffd04a}
+.cp-hitmark.cp-kill i {background:#ff5a3c; height:13px}
+/* Zoomed optic: a round lens with a fine crosshair, centred on the view axis. */
+.cp-scope {position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .12s;
+    background:radial-gradient(circle closest-side at 50% 50%, transparent 0 86%, rgba(4,6,5,.55) 88%, rgba(4,6,5,.96) 93%)}
+.cp-scope.cp-on {opacity:1}
+.cp-scope::before,.cp-scope::after {content:''; position:absolute; left:50%; top:50%; background:rgba(8,10,9,.85)}
+.cp-scope::before {width:1px; height:84vmin; transform:translate(-50%,-50%);
+    -webkit-mask:linear-gradient(#000 0 47%,transparent 47% 53%,#000 53%);
+    mask:linear-gradient(#000 0 47%,transparent 47% 53%,#000 53%)}
+.cp-scope::after {width:84vmin; height:1px; transform:translate(-50%,-50%);
+    -webkit-mask:linear-gradient(90deg,#000 0 47%,transparent 47% 53%,#000 53%);
+    mask:linear-gradient(90deg,#000 0 47%,transparent 47% 53%,#000 53%)}
+.cp-countdown {position:absolute; left:50%; top:32%; transform:translate(-50%,-50%); text-align:center; pointer-events:none;
+    color:#f2f2ee; text-shadow:0 2px 0 rgba(0,0,0,.7),0 0 18px rgba(0,0,0,.6)}
+.cp-countdown small {display:inline-block; font:700 14px var(--mono); letter-spacing:.2em; color:var(--cp-hi); background:rgba(8,11,14,.7); padding:2px 10px; border-radius:3px}
+.cp-countdown b {display:block; font:800 min(22vh,140px)/1 var(--head); animation:cp-count .9s ease-out both}
+.cp-popups {position:absolute; left:50%; top:calc(50% + 34px); display:flex; flex-direction:column; align-items:center}
+.cp-popups span {position:absolute; white-space:nowrap; font:800 15px var(--head); color:#f1f1ea; text-shadow:0 2px 4px #000; transform:translateX(-50%)}
+.cp-popups span b {font:800 19px var(--mono); color:var(--cp-hi)}
+.cp-popups .cp-head b,.cp-popups .cp-cap b {color:#ffd04a}
+.cp-popups .cp-armor b {color:#9fd2ec}
+.cp-dmg {position:absolute; left:50%; top:50%; width:0; height:0}
+.cp-dmg span {position:absolute; left:-70px; top:-150px; width:140px; height:40px; border-top:6px solid #ff8a4c; border-radius:50%/100% 100% 0 0; filter:drop-shadow(0 0 4px #000)}
+.cp-marker {position:absolute; transform:translate(-50%,-100%); display:flex; flex-direction:column; align-items:center; gap:2px; --team:#e8e4d6}
+.cp-marker.cp-blue {--team:var(--cp-blue)}
+.cp-marker.cp-red {--team:var(--cp-red)}
+.cp-marker b {display:grid; place-items:center; min-width:28px; padding-inline:5px; height:28px; border:2px solid var(--team); color:var(--team); background:rgba(10,13,16,.78);
+    font:900 15px var(--head); clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.cp-marker.cp-goal b {box-shadow:inset 0 0 0 1px var(--team)}
+.cp-marker small {font:700 11px var(--mono); color:var(--cp-text); text-shadow:0 1px 3px #000, 0 0 2px #000}
+.cp-marker.cp-edge {opacity:.8}
+.cp-hurt {position:absolute; inset:0; box-shadow:inset 0 0 120px 40px rgba(40,20,10,.85)}
+/* Low health: the edges drain of colour and darken. No red, no blood. */
+.cp-vignette {position:absolute; inset:0; background:radial-gradient(ellipse at center,transparent 30%,rgba(6,7,8,.55) 62%,rgba(6,7,8,.95) 100%)}
+.cp-vignette::before {
+    content:''; position:absolute; inset:0;
+    -webkit-backdrop-filter:grayscale(1) brightness(.75); backdrop-filter:grayscale(1) brightness(.75);
+    -webkit-mask:radial-gradient(ellipse at center,transparent 25%,#000 70%); mask:radial-gradient(ellipse at center,transparent 25%,#000 70%);
+}
+.cp-breath {position:absolute; left:50%; top:calc(50% + 64px); transform:translateX(-50%); display:flex; align-items:center; gap:6px;
+    padding:3px 8px; background:var(--glass); border:1px solid rgba(255,255,255,.16); border-radius:3px; pointer-events:none}
+.cp-breath .material-icons {font-size:16px; color:var(--cp-hi)}
+.cp-breath span {display:block; width:90px; height:5px; background:rgba(255,255,255,.18); border-radius:1px; overflow:hidden}
+.cp-breath b {display:block; height:100%; background:var(--cp-hi)}
+.cp-breath.cp-hold b,.cp-breath.cp-hold .material-icons {background:var(--ally); color:var(--ally)}
+.cp-breath.cp-hold .material-icons {background:none}
+.cp-breath.cp-spent .material-icons {color:var(--warn)}
+.cp-breath kbd {font-size:10px}
+/* Scoreboard (Tab), also used in pause and results. */
+.cp-scoreboard {position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(760px,94vw); padding:14px; animation:cp-pop .15s}
+.cp-board {display:grid; grid-template-columns:1fr 1fr; gap:12px; text-align:start; font-size:14px}
+.cp-side {display:flex; flex-direction:column; gap:2px}
+.cp-head,.cp-line {display:grid; grid-template-columns:minmax(0,1fr) 4.2em 4.2em 3.8em; gap:4px; align-items:center; padding:3px 8px}
+.cp-head {border-bottom:2px solid var(--team); font:700 11px var(--mono); color:#a7aba4; text-transform:uppercase}
+.cp-head b {font:800 15px var(--head); color:var(--team); text-transform:none}
+.cp-line {background:rgba(255,255,255,.045); font-variant-numeric:tabular-nums}
+.cp-line span,.cp-head span {text-align:center}
+.cp-line bdi {overflow:hidden; white-space:nowrap; text-overflow:ellipsis}
+.cp-line small {color:#9a9f97; font-weight:500}
+.cp-line.cp-you {background:color-mix(in srgb,var(--team) 22%,transparent); box-shadow:inset 3px 0 0 var(--team)}
+.cp-line.cp-down {opacity:.5}
+/* Pre-match flyover: letterbox and a briefing caption. */
+.cp-cine::before,.cp-cine::after {content:''; position:absolute; left:0; right:0; height:11vh; background:#000; z-index:0; animation:cp-bars .5s ease-out both}
+.cp-cine::before {top:0}
+.cp-cine::after {bottom:0}
+.cp-cine .cp-top {top:calc(11vh + 8px); z-index:1}
+.cp-cinema {position:absolute; inset-inline-start:clamp(16px,5vw,80px); bottom:calc(11vh + 22px); text-align:start; max-width:min(560px,80vw); z-index:1;
+    text-shadow:0 2px 10px rgba(0,0,0,.8); animation:cp-fade .6s both}
+.cp-cinema h2 {font:900 clamp(30px,4vw,54px)/1 var(--head); text-transform:uppercase; margin:4px 0 8px}
+.cp-cinema p {font-size:clamp(14px,1.4vw,18px); font-weight:500; color:#e6e8e2; min-height:3em}
+.cp-cinema .cp-kicker {justify-content:flex-start}
+.cp-game .cp-skip {position:fixed; inset-inline-end:var(--pad); bottom:calc(11vh + 18px); pointer-events:auto; font-size:14px; z-index:2}
+.cp-skip kbd {font-size:11px!important}
+/* Results. */
+.cp-results {width:min(100%,780px); text-align:center}
+.cp-results h2 {font:900 clamp(34px,5vw,58px)/1 var(--head); text-transform:uppercase; letter-spacing:.03em}
+.cp-results h2.cp-win {color:var(--cp-blue); text-shadow:0 0 30px color-mix(in srgb,var(--cp-blue) 45%,transparent)}
+.cp-results h2.cp-loss {color:var(--cp-red)}
+.cp-final {display:flex; justify-content:center; align-items:center; gap:14px; font:800 40px/1 var(--mono)}
+.cp-final .cp-blue {color:var(--cp-blue)}
+.cp-final .cp-red {color:var(--cp-red)}
+.cp-final span {color:#6e736b}
+.cp-tiles {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px}
+.cp-tiles div {background:rgba(255,255,255,.05); border-top:2px solid var(--cp-hi); padding:7px 4px; display:flex; flex-direction:column; gap:2px}
+.cp-tiles b {font:800 22px var(--mono)}
+.cp-tiles small {font-size:11.5px; color:#b5b9b2; font-weight:600}
+.cp-medals {display:flex; flex-wrap:wrap; justify-content:center; gap:6px}
+.cp-medals span {display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border:1px solid #ffd04a88; color:#ffe39a; border-radius:14px; background:rgba(255,208,74,.08); font-size:13px; animation:cp-pop .3s both}
+.cp-medals .material-icons {font-size:17px}
+.cp-xp {display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; font:700 13px var(--mono)}
+.cp-xp b {height:7px; background:rgba(255,255,255,.1); border-radius:2px; overflow:hidden}
+.cp-xp b i {display:block; height:100%; background:var(--cp-hi); transition:width 1.2s ease-out}
+.cp-xp span:last-child {color:var(--cp-hi)}
+.cp-pausepanel {width:min(100%,760px)}
+/* Touch combat controls. */
+.cp-hud .cp-crouch,.cp-hud .cp-jump,.cp-hud .cp-lungs,.cp-hud .cp-tab,
+.cp-hud .cp-stick,.cp-hud .cp-fire,.cp-hud .cp-sights,.cp-hud .cp-reload {position:absolute; padding:0; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(10,12,14,.45)}
+.cp-hud .cp-stick,.cp-hud .cp-fire {bottom:calc(var(--pad) + 56px)}
+.cp-stick {left:var(--pad); width:110px; height:110px}
+.cp-stick span {width:46%; height:46%; border-radius:50%; background:rgba(230,232,226,.5); border:2px solid #f2f2ee; transform:translate(var(--cp-stick-x,0px),var(--cp-stick-y,0px)); pointer-events:none}
+.cp-fire {right:var(--pad); width:84px; height:84px; color:var(--cp-hi)!important; border-color:var(--cp-hi)!important}
+.cp-fire .material-icons {font-size:40px}
+.cp-hud .cp-sights {right:calc(var(--pad) + 14px); bottom:calc(var(--pad) + 150px); width:54px; height:54px}
+.cp-hud .cp-reload {right:calc(var(--pad) + 96px); bottom:calc(var(--pad) + 62px); width:50px; height:50px}
+.cp-hud .cp-crouch {right:calc(var(--pad) + 96px); bottom:calc(var(--pad) + 122px); width:50px; height:50px}
+.cp-hud .cp-jump {right:calc(var(--pad) + 158px); bottom:calc(var(--pad) + 62px); width:50px; height:50px}
+.cp-hud .cp-lungs {right:calc(var(--pad) + 158px); bottom:calc(var(--pad) + 122px); width:50px; height:50px}
+.cp-hud .cp-tab {top:calc(var(--pad) + 48px); right:var(--pad); width:44px; height:44px}
+.cp-hud .cp-crouch[aria-pressed=true],.cp-hud .cp-lungs[aria-pressed=true],.cp-hud .cp-tab[aria-pressed=true],
+.cp-hud .cp-sights[aria-pressed=true] {background:var(--cp-hi); color:var(--cp-ink); border-color:var(--cp-hi)}
+.cp-touch .cp-feed {top:calc(var(--pad) + 98px)}
+.cp-touch .cp-vitals {bottom:calc(var(--pad) + 176px); width:190px}
+.cp-touch .cp-ammo {bottom:calc(var(--pad) + 214px); min-width:130px}
+.cp-touch .cp-ammo b {font-size:30px}
+.cp-touch .cp-prompts {max-width:calc(100% - 2*var(--pad) - 260px); bottom:calc(var(--pad) + 8px)}
+.cp-touch .cp-vitals .cp-streaks small {display:none}
+
+/* The field and shelter share the same inventory readout. */
+.cp-counts {display:flex; width:100%; align-items:flex-start; justify-content:space-between; gap:8px; font:700 12px/1.3 var(--head); color:#e4e9e6; text-align:center}
+.cp-counts > div {display:grid; gap:2px}
+.cp-counts b,.cp-counts bdi {font:800 22px/1 var(--mono); color:white}
+.cp-counts b {color:#ffda8d}
+.cp-counts b small {font:700 14px/1 var(--mono); color:#e4e9e6; letter-spacing:0}
+.cp-bench .cp-counts {justify-content:space-around; font-size:15px}
+.cp-bench .cp-counts b,.cp-bench .cp-counts bdi {font-size:28px}
+@media(max-width:600px),(max-height:500px) {
+    .cp-ammo .cp-counts {font-size:11px; gap:5px}
+    .cp-ammo .cp-counts bdi {font-size:18px}
+    .cp-ammo .cp-counts b small {font-size:12px}
+}
+.cp-bench {margin:4px 0; padding:10px 12px; background:linear-gradient(115deg,#303931,#13191a); border:1px solid #647060; border-radius:4px}
+.cp-clip {display:flex; gap:3px; height:32px; margin-top:8px}
+.cp-clip i {flex:1; background:#080e0dcc; border-radius:50% 50% 1px 1px / 35% 35% 1px 1px}
+.cp-clip .cp-brass {background:linear-gradient(180deg,#a55729 0 26%,transparent 27% 86%,#674122 87% 91%,transparent 92%),linear-gradient(90deg,#845222,#ffe299 42%,#bb803a 80%,#69461f)}
+.cp-stock {display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; margin-top:8px; font-size:14px; color:#eef1e8}
+.cp-stock strong {color:#ffda8d}
+.cp-stock .cp-streak {color:var(--cp-hi); font:800 13px var(--mono)}
+@keyframes cp-pop {from{opacity:.3;transform:translateY(6px)}}
+@keyframes cp-blink {50%{opacity:0}}
+@keyframes cp-pulse {from {filter:brightness(1)} to {filter:brightness(1.6)}}
+@keyframes cp-glow {from {box-shadow:0 3px 14px rgba(0,0,0,.4)} to {box-shadow:0 0 22px color-mix(in srgb,var(--cp-hi) 70%,transparent)}}
+@keyframes cp-banner {from {opacity:0; transform:translate(-50%,10px) scale(.92)} to {opacity:1}}
+@keyframes cp-count {from {transform:scale(1.6); opacity:0} 25% {transform:scale(1); opacity:1} to {opacity:.85}}
+@keyframes cp-bars {from {transform:scaleY(0)}}
+@keyframes cp-fade {from {opacity:0}}
+
+@media (max-width:1080px) {
+    .cp-vitals {width:190px}
+    .cp-ammo {min-width:150px}
+    .cp-map {width:140px; height:140px}
+    .cp-prompts {max-width:calc(100% - 2*var(--pad) - 400px)}
+}
+@media (max-width:900px) {
+    .cp-launch,.cp-panel {width:min(100%,520px)}
+    .cp-top {width:min(360px,50vw)}
+    .cp-feed {font-size:12px}
+    .cp-tiles {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:740px) {
+    .cp-top {width:min(330px,calc(100% - 2*var(--pad) - 150px)); left:auto; right:auto; inset-inline-end:calc(var(--pad) + 46px); transform:none}
+    .cp-map {width:96px; height:96px}
+    .cp-feed {top:calc(var(--pad) + 116px); max-width:46vw}
+    .cp-scores {height:28px}
+    .cp-score b {font-size:17px}
+    .cp-clock {font-size:14px; min-width:50px}
+    .cp-zones span {width:28px; height:28px}
+    .cp-vitals {width:150px}
+    .cp-hp b {font-size:20px}
+    .cp-ammo {min-width:110px}
+    .cp-ammo b {font-size:28px}
+    .cp-prompts {max-width:calc(100% - 2*var(--pad))!important; bottom:auto!important; top:calc(var(--pad) + 120px); font-size:13px}
+    .cp-stick {width:96px; height:96px}
+    .cp-fire {width:74px; height:74px}
+    .cp-hud .cp-sights {bottom:calc(var(--pad) + 136px); right:calc(var(--pad) + 10px)}
+    .cp-hud .cp-reload {right:calc(var(--pad) + 84px)}
+    .cp-hud .cp-crouch {right:calc(var(--pad) + 84px); bottom:calc(var(--pad) + 118px)}
+    .cp-hud .cp-jump {right:calc(var(--pad) + 144px)}
+    .cp-hud .cp-lungs {right:calc(var(--pad) + 144px); bottom:calc(var(--pad) + 118px)}
+    .cp-touch .cp-vitals {bottom:calc(var(--pad) + 164px)}
+    .cp-touch .cp-ammo {bottom:calc(var(--pad) + 196px)}
+    .cp-board {grid-template-columns:1fr; font-size:13px}
+    .cp-head,.cp-line {grid-template-columns:minmax(0,1fr) 3.4em 3.4em 3.4em}
+    .cp-announce {top:30%}
+    .cp-classes {grid-template-columns:1fr}
+    .cp-class svg {display:none}
+    .cp-stats {display:none}
+}
+@media (max-aspect-ratio:1/1) {
+    .cp-intro {padding:22vh var(--pad) 18px; background:linear-gradient(0deg,rgba(9,11,13,.98) 60%,rgba(9,11,13,.6) 80%,transparent 98%)!important; align-items:center}
+    .cp-launch {gap:10px}
+    .cp-launch h1 {font-size:clamp(30px,8.6vw,52px)}
+    .cp-game[dir=rtl] .cp-launch h1 {font-size:clamp(52px,14vw,88px)}
+    .cp-intel {font-size:13.5px}
+    .cp-cine::before,.cp-cine::after {height:7vh}
+    .cp-cine .cp-top {top:calc(7vh + 8px)}
+    .cp-cinema {bottom:calc(7vh + 70px)}
+    .cp-game .cp-skip {bottom:calc(7vh + 10px)}
+}
+@media (min-aspect-ratio:1/1) and (max-height:590px) {
+    .cp-launch,.cp-panel {gap:7px}
+    .cp-launch .cp-kicker,.cp-rank,.cp-intel {display:none}
+    .cp-launch h1 {font-size:28px}
+    .cp-game[dir=rtl] .cp-launch h1 {font-size:44px}
+    .cp-class {padding:6px 8px!important}
+    .cp-class svg,.cp-stats {display:none}
+    .cp-launch .cp-solo {min-height:46px; font-size:16px}
+    .cp-map {width:84px; height:84px}
+    .cp-top {width:min(300px,40vw); gap:2px}
+    .cp-scores {height:26px}
+    .cp-score b {font-size:16px}
+    .cp-clock {font-size:13px; min-width:48px}
+    .cp-zones span {width:26px; height:26px}
+    .cp-zones b {font-size:12px}
+    .cp-compass {display:none}
+    .cp-feed {top:calc(var(--pad) + 46px)}
+    .cp-notices {top:calc(var(--pad) + 70px); font-size:13px}
+    .cp-hud .cp-stick,.cp-hud .cp-fire {bottom:var(--pad)}
+    .cp-stick {width:88px; height:88px}
+    .cp-fire {width:70px; height:70px}
+    .cp-hud .cp-sights {bottom:calc(var(--pad) + 80px); right:calc(var(--pad) + 9px)}
+    .cp-hud .cp-reload {bottom:calc(var(--pad) + 10px); right:calc(var(--pad) + 80px)}
+    .cp-hud .cp-crouch {bottom:calc(var(--pad) + 66px); right:calc(var(--pad) + 80px)}
+    .cp-hud .cp-jump {bottom:calc(var(--pad) + 66px); right:calc(var(--pad) + 138px)}
+    .cp-hud .cp-lungs {bottom:calc(var(--pad) + 122px); right:calc(var(--pad) + 138px)}
+    .cp-breath {top:calc(50% + 44px)}
+    .cp-touch .cp-vitals {bottom:calc(var(--pad) + 96px); width:150px}
+    .cp-touch .cp-ammo {bottom:calc(var(--pad) + 138px); min-width:100px}
+    .cp-touch .cp-ammo b {font-size:24px}
+    .cp-touch .cp-vitals .cp-streaks,.cp-touch .cp-pips {display:none}
+    .cp-prompts {font-size:13px}
+    .cp-touch .cp-prompts {bottom:var(--pad); max-width:calc(100% - 330px)}
+    .cp-capbar {top:calc(50% + 48px)}
+    .cp-bench {padding:4px 9px; margin:2px 0}
+    .cp-clip {height:16px; margin-top:4px}
+    .cp-stock {font-size:12px; margin-top:8px}
+    .cp-terminal {padding:10px 14px; gap:6px}
+    .cp-terminal h2 {font-size:20px}
+    .cp-capsules .cp-answer {min-height:46px; font-size:17px; padding:4px 10px}
+    .cp-cine::before,.cp-cine::after {height:7vh}
+    .cp-cinema {bottom:calc(7vh + 12px)}
+    .cp-cinema h2 {font-size:28px}
+    .cp-tiles b {font-size:18px}
+    .cp-results h2 {font-size:30px}
+    .cp-final {font-size:28px}
+}
+@media (prefers-reduced-motion:reduce) {
+    .cp-game *,.cp-game *::before,.cp-game *::after {animation:none!important; transition:none!important}
+    .cp-game button:enabled:hover,.cp-game button:enabled:active {transform:none}
+    .cp-popups span {transform:translateX(-50%)!important}
+}
+
+/* ---------- earned equipment ---------- */
+/* Field slots above the ammo panel: G lethal, T tactical, X support, 2 special. */
+.cp-gear {position:absolute; right:var(--pad); bottom:calc(var(--pad) + 116px); display:flex; align-items:center; gap:5px; pointer-events:none}
+.cp-gcharge {display:flex; flex-direction:column-reverse; gap:3px; margin-right:2px}
+.cp-gcharge i {display:block; width:7px; height:11px; border-radius:2px; border:1px solid rgba(255,255,255,.35); background:rgba(10,13,16,.6)}
+.cp-gcharge i.cp-on {background:var(--cp-hi); border-color:var(--cp-hi); box-shadow:0 0 8px color-mix(in srgb,var(--cp-hi) 60%,transparent)}
+.cp-gcharge.cp-burst i.cp-on {animation:cp-pulse .25s ease-in-out infinite alternate}
+.cp-game .cp-gslot {position:relative; width:46px; height:46px; min-width:46px; min-height:46px; padding:0; border-radius:6px;
+    color:#7d837b; background:rgba(10,13,16,.62); border:1px solid rgba(255,255,255,.18); pointer-events:auto}
+.cp-gslot .material-icons {font-size:22px!important}
+.cp-gslot.cp-have {color:var(--cp-text); border-color:color-mix(in srgb,var(--cp-hi) 70%,transparent); background:var(--glass)}
+.cp-gslot.cp-active {background:var(--cp-hi); color:var(--cp-ink); border-color:var(--cp-hi)}
+.cp-gslot b {position:absolute; right:3px; bottom:1px; font:800 12px var(--mono); color:var(--cp-hi)}
+.cp-gslot.cp-active b {color:var(--cp-ink)}
+.cp-gslot kbd {position:absolute; left:3px; top:1px; font:700 10px var(--mono); color:#c9cdc6; opacity:.85}
+.cp-gslot.cp-active kbd {color:var(--cp-ink)}
+/* Arming: a ring that empties as the item becomes ready. */
+.cp-gslot.cp-arming::after {content:''; position:absolute; inset:-3px; border-radius:8px; pointer-events:none;
+    background:conic-gradient(var(--warn) calc(var(--arm)*360deg),transparent 0);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; padding:3px}
+.cp-gslot.cp-arming .material-icons {opacity:.55}
+.cp-ammo.cp-heavy {border-color:color-mix(in srgb,var(--cp-hi) 70%,transparent)}
+.cp-ammo.cp-heavy b {color:var(--cp-hi)}
+.cp-ammo .cp-spin span {background:var(--cp-hi)}
+
+/* Holding a throwable: a cook ring under the reticle. */
+.cp-cook {position:absolute; left:50%; top:calc(50% + 38px); transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px}
+.cp-cook .material-icons {display:grid; place-items:center; width:44px; height:44px; border-radius:50%; font-size:22px!important; color:#fff;
+    background:radial-gradient(circle,rgba(10,13,16,.85) 58%,transparent 60%),conic-gradient(var(--warn) calc(var(--cook)*360deg),rgba(255,255,255,.25) 0)}
+.cp-cook.cp-flash .material-icons {background:radial-gradient(circle,rgba(10,13,16,.85) 58%,transparent 60%),conic-gradient(#bff3ff 360deg,transparent 0)}
+.cp-cook small {font:700 12px var(--head); color:#fff; text-shadow:0 1px 3px #000,0 0 2px #000; white-space:nowrap}
+
+/* Incoming rival grenades: an icon on the device and an arrow around the reticle. */
+.cp-danger {position:absolute; transform:translate(-50%,-110%); display:flex; flex-direction:column; align-items:center; color:var(--cp-red); filter:drop-shadow(0 1px 2px #000)}
+.cp-danger .material-icons {font-size:30px!important; animation:cp-blink .3s steps(2) infinite}
+.cp-danger small {font:800 11px var(--mono); color:#fff}
+.cp-danger.cp-near .material-icons {color:#ff4a2a; font-size:36px!important}
+.cp-dangerdir {position:absolute; left:50%; top:50%; width:0; height:0}
+.cp-dangerdir span {position:absolute; left:-15px; top:-118px; width:0; height:0; border-left:15px solid transparent; border-right:15px solid transparent;
+    border-bottom:22px solid var(--cp-red); filter:drop-shadow(0 0 4px rgba(0,0,0,.8)); opacity:.9}
+.cp-dangerdir.cp-near span {border-bottom-color:#ff4a2a; animation:cp-blink .25s steps(2) infinite}
+/* Rivals painted by the scan drone. */
+.cp-marker.cp-scan {transform:translate(-50%,-50%)}
+.cp-marker.cp-scan b {width:14px; min-width:14px; height:14px; padding:0; transform:rotate(45deg); border-color:var(--cp-red); background:rgba(255,138,44,.25)}
+.cp-marker.cp-scan small {display:none}
+.cp-popups .cp-tool b {color:#7fe8ff}
+
+/* ---------- armory in the study terminal ---------- */
+.cp-armory {display:flex; flex-direction:column; gap:8px; text-align:start}
+.cp-charge {display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:14px; padding:6px 10px; border-radius:4px;
+    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.12)}
+.cp-charge > .material-icons {color:var(--cp-hi)}
+.cp-cells,.cp-run {display:inline-flex; gap:4px}
+.cp-cells i {width:22px; height:12px; border-radius:2px; border:1px solid rgba(255,255,255,.4); background:#0b0e11}
+.cp-cells i.cp-on {background:var(--cp-hi); border-color:var(--cp-hi); box-shadow:0 0 10px color-mix(in srgb,var(--cp-hi) 55%,transparent)}
+.cp-cells i.cp-new {animation:cp-pulse .3s ease-in-out 6 alternate}
+.cp-run i {width:9px; height:9px; border-radius:50%; border:1px solid rgba(255,255,255,.45)}
+.cp-run i.cp-on {background:#f2f2ee}
+.cp-charge small {color:#b9bdb6; font-size:13px; margin-inline-start:auto}
+.cp-chargeburst {display:flex; align-items:center; justify-content:center; gap:8px; font:900 clamp(17px,2.2vw,22px)/1.2 var(--head); color:var(--cp-ink);
+    background:var(--cp-hi); padding:8px 12px; border-radius:4px; animation:cp-pop .25s ease-out, cp-glow .6s ease-in-out 4 alternate}
+.cp-gearlist {display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr)); gap:6px}
+.cp-game .cp-item {justify-content:flex-start; text-align:start; gap:8px; padding:6px 10px; min-height:54px; background:#0b0e11; border-color:rgba(255,255,255,.2)}
+.cp-item > .material-icons {font-size:24px; color:#9aa09a}
+.cp-item span {display:flex; flex-direction:column; min-width:0; flex:1}
+.cp-item strong {font-size:15px}
+.cp-item small {font-size:12px; font-weight:600; color:#a7aba4; line-height:1.25}
+.cp-item em {font:800 13px var(--mono); font-style:normal; color:var(--cp-hi); display:inline-flex; align-items:center}
+.cp-item em .material-icons {font-size:15px}
+.cp-game .cp-item.cp-ok {border-color:var(--cp-hi); background:color-mix(in srgb,var(--cp-hi) 12%,#0b0e11)}
+.cp-item.cp-ok > .material-icons {color:var(--cp-hi)}
+.cp-item.cp-special strong::after {content:' ★'; color:var(--warn)}
+.cp-game .cp-item.cp-got {outline:2px solid var(--cp-hi); opacity:1}
+.cp-game .cp-keep {align-self:center; min-width:200px}
+.cp-armorypanel h2 {font-size:clamp(18px,2.3vw,24px)}
+.cp-m-quiz .cp-terminal {max-height:calc(100% - 8px); overflow-y:auto}
+.cp-m-quiz .cp-gearlist {grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr)); gap:4px}
+.cp-m-quiz .cp-item {min-height:46px; padding:4px 8px}
+
+/* Touch: the slots are the buttons. Keep clear of the fire cluster and the stick. */
+.cp-touch .cp-gear {bottom:calc(var(--pad) + 322px)}
+.cp-touch .cp-gslot {width:50px; height:50px}
+@media (max-width:740px) {
+    .cp-gear {bottom:calc(var(--pad) + 108px)}
+    .cp-touch .cp-gear {bottom:calc(var(--pad) + 300px)}
+    .cp-dangerdir span {top:-96px}
+}
+@media (min-aspect-ratio:1/1) and (max-height:590px) {
+    .cp-gear {bottom:calc(var(--pad) + 108px)}
+    /* Above the bottom prompt line (study button, hints), left of the jump/crouch cluster. */
+    .cp-touch .cp-gear {bottom:calc(var(--pad) + 48px); right:calc(var(--pad) + 196px)}
+    .cp-touch .cp-gslot {width:44px; height:44px; min-width:44px; min-height:44px}
+    .cp-cook {top:calc(50% + 30px)}
+    .cp-gearlist {grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:4px}
+    .cp-game .cp-item {min-height:44px; padding:3px 8px}
+    .cp-item small {display:none}
+    .cp-chargeburst {padding:4px 8px}
+}
+
+/* ---------- play setup: SOLO / TEAM, match types, team panel ---------- */
+.cp-play {display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.cp-game .cp-pick {justify-content:flex-start; gap:10px; text-align:start; padding:9px 12px; min-height:56px;
+    background:linear-gradient(170deg,rgba(28,34,40,.92),rgba(12,15,18,.92)); border-color:rgba(255,255,255,.16)}
+.cp-pick span {display:flex; flex-direction:column; gap:2px}
+.cp-pick b {font:800 17px var(--head); letter-spacing:.06em}
+.cp-pick small {font-size:12px; font-weight:500; color:#b5b9b2; line-height:1.2}
+.cp-pick .material-icons {font-size:28px; color:#cfd3cb}
+.cp-game .cp-pick[aria-checked=true] {border-color:var(--cp-hi); box-shadow:0 0 0 1px var(--cp-hi),0 8px 24px rgba(0,0,0,.45)}
+.cp-pick[aria-checked=true] b,.cp-pick[aria-checked=true] .material-icons {color:var(--cp-hi)}
+.cp-levels {border:0; min-width:0; margin:0; padding:0; text-align:start}
+.cp-levels legend {padding:0; font:800 14px var(--head)}
+.cp-level-options {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin:5px 0}
+.cp-game .cp-level-options button {padding:4px 2px; min-height:44px; background:#101619eb;
+    border:1px solid #838b90; color:#fff; font:800 clamp(12px,2vw,15px) var(--head); text-transform:none}
+.cp-game .cp-level-options button[aria-pressed=true] {background:var(--cp-hi); border-color:var(--cp-hi); color:var(--cp-ink); box-shadow:0 0 0 1px var(--cp-hi)}
+@media(max-height:740px) {
+    .cp-launch .cp-intel {display:none}
+    .cp-intro .cp-launch {gap:7px}
+    .cp-launch .cp-perk,.cp-launch .cp-kicker {display:none}
+}
+@media(max-aspect-ratio:1/1) and (max-height:820px) {
+    .cp-intro {padding-top:60px}
+    .cp-game .cp-launch .cp-class {padding:5px 9px}
+    .cp-launch .cp-rules {font-size:12px}
+    .cp-launch .cp-types {grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px}
+    .cp-launch .cp-type b {font-size:12px; letter-spacing:0; white-space:normal}
+    .cp-launch .cp-type {min-height:44px; padding:4px 1px}
+    .cp-launch .cp-type .material-icons {display:none}
+    .cp-launch h1 small {display:none}
+    .cp-intro .cp-launch {gap:5px}
+    .cp-launch .cp-solo {min-height:46px}
+}
+@media(min-aspect-ratio:1/1) and (max-height:405px) {
+    .cp-intro .cp-launch {gap:5px}
+    .cp-launch h1 small {display:none}
+}
+.cp-levels p {font-size:13px; color:#e2e6e9; line-height:1.35; margin:0}
+.cp-levels b {color:var(--cp-hi)}
+.cp-marker .cp-guide {position:absolute; bottom:100%; font-size:29px; color:#ffe279; text-shadow:0 1px 4px #000,0 0 4px #000}
+.cp-types {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
+.cp-game .cp-type {flex-direction:column; gap:2px; padding:7px 4px; min-height:52px; font-size:13px;
+    background:rgba(16,20,24,.88); border-color:rgba(255,255,255,.16)}
+.cp-type b {font:800 13px/1.15 var(--head); letter-spacing:.03em}
+.cp-game .cp-type[aria-checked=true] {border-color:var(--cp-hi); color:var(--cp-hi); box-shadow:0 0 0 1px var(--cp-hi)}
+.cp-rules {font-size:13px; font-weight:500; color:#d0d4cc; line-height:1.4; text-align:start; margin:0}
+.cp-rules b {color:var(--cp-hi)}
+.cp-teamsetup {display:flex; flex-direction:column; gap:8px}
+.cp-teamsetup label {display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; color:#c9cdc6}
+.cp-teamsetup input {font:600 15px var(--mono); padding:8px 10px; min-height:44px; background:rgba(10,13,16,.9); color:var(--cp-text);
+    border:1px solid rgba(255,255,255,.25); border-radius:4px}
+.cp-teamsetup input:focus-visible {outline:3px solid var(--cp-hi); outline-offset:1px}
+.cp-neterror {display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:9px 11px; border:1px solid var(--cp-red);
+    background:rgba(40,22,10,.9); font-size:13px; font-weight:600; color:#fbe9da}
+.cp-neterror span {flex:1 1 220px}
+.cp-neterror .material-icons {color:var(--cp-red)}
+.cp-netwait {display:flex; align-items:center; gap:6px; font-size:13px; color:#c9cdc6; margin:0}
+.cp-teamsetup .cp-nickrow {flex-direction:row; align-items:center; gap:10px; white-space:nowrap}
+.cp-nickrow input {flex:1 1 auto; min-width:0}
+.cp-typeslabel {margin:0; font-size:12px; font-weight:700; color:#b5b9b2; text-align:start}
+.cp-rooms {display:flex; flex-direction:column; gap:5px}
+.cp-roomshead {display:flex; align-items:center; gap:6px; margin:0; font:800 13px var(--head); letter-spacing:.06em; color:var(--cp-hi)}
+.cp-roomshead .material-icons {font-size:18px}
+.cp-noroom {margin:0; padding:8px 10px; font-size:13px; color:#d0d4cc; border:1px dashed rgba(255,255,255,.25); text-align:start}
+.cp-roomlist {list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; max-height:168px; overflow-y:auto}
+.cp-game .cp-room {width:100%; justify-content:flex-start; gap:10px; text-align:start; padding:6px 10px; min-height:48px;
+    background:rgba(16,20,24,.9); border-color:rgba(255,255,255,.18)}
+.cp-room span {display:flex; flex-direction:column; gap:1px; flex:1 1 auto; min-width:0}
+.cp-room b {font:800 14px var(--head); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cp-room small {font-size:12px; font-weight:500; color:#b5b9b2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cp-room em {font:800 13px var(--head); font-style:normal; color:var(--cp-hi); padding:4px 10px; border:1px solid var(--cp-hi); border-radius:3px}
+.cp-room .material-icons {color:#cfd3cb}
+.cp-game .cp-room:disabled {opacity:.55}
+.cp-game .cp-room:not(:disabled):hover,.cp-game .cp-room:focus-visible {border-color:var(--cp-hi)}
+.cp-game .cp-retry {min-height:44px}
+
+/* ---------- in match: objective line, team roster, markers ---------- */
+.cp-objective {display:flex; align-items:center; justify-content:center; gap:6px; margin-top:4px; padding:3px 10px;
+    font:700 12.5px var(--head); color:var(--cp-text); background:rgba(10,13,16,.72); border-radius:3px; text-align:center}
+.cp-objective .material-icons {font-size:16px; color:var(--cp-hi)}
+.cp-objective.cp-red .material-icons {color:var(--cp-red)}
+.cp-objective.cp-blue .material-icons {color:var(--cp-blue)}
+.cp-objective.cp-warn {box-shadow:inset 0 0 0 1px #ffe14a}
+.cp-objective.cp-core .material-icons {color:#7ff3ff}
+.cp-zones .cp-dormant {opacity:.35}
+.cp-zones .cp-next {opacity:.8; animation:cp-pulse .7s ease-in-out infinite alternate}
+.cp-team {position:absolute; top:calc(var(--pad) + 182px); inset-inline-start:var(--pad); list-style:none; margin:0; padding:6px 8px;
+    width:186px; max-height:calc(100% - 420px); overflow:hidden; display:flex; flex-direction:column; gap:1px; font-size:12px; pointer-events:none}
+.cp-team li {display:flex; align-items:center; gap:5px; white-space:nowrap; min-height:18px}
+.cp-team bdi {overflow:hidden; text-overflow:ellipsis; max-width:9ch; font-weight:700}
+.cp-team small {color:#a9ada6; font-size:10.5px; overflow:hidden; text-overflow:ellipsis}
+.cp-team em {font-style:normal; color:#7ff3ff; font:700 11px var(--mono); margin-inline-start:auto}
+.cp-team .material-icons {font-size:14px; color:var(--cp-blue)}
+.cp-team .cp-teamhead {font:800 11px var(--head); letter-spacing:.08em; text-transform:uppercase; color:var(--cp-hi)}
+.cp-team .cp-teamhead .material-icons {color:var(--cp-hi)}
+.cp-team .cp-st-study .material-icons {color:#7fdcae}
+.cp-team .cp-st-down {opacity:.55}
+.cp-team .cp-st-down .material-icons {color:#a9ada6}
+.cp-team .cp-st-away .material-icons {color:#a9ada6}
+.cp-team .cp-you bdi {color:var(--cp-hi)}
+.cp-marker.cp-next {--team:#ffe14a}
+.cp-marker.cp-ping {--team:#ffe14a}
+.cp-marker.cp-core {--team:#7ff3ff}
+.cp-marker.cp-core b,.cp-marker.cp-ping b {min-width:22px; height:22px; font-size:12px}
+.cp-marker.cp-mate {--team:var(--cp-blue)}
+.cp-marker.cp-mate b {clip-path:none; height:auto; min-width:0; padding:1px 6px; border-width:1px; border-radius:3px; font:700 12px var(--head);
+    color:#e9f6ff; max-width:14ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.cp-popups .cp-core b {color:#7ff3ff}
+.cp-modeline {margin:0; text-align:center; font-weight:600; color:#d0d4cc}
+.cp-intermission {display:flex; align-items:center; justify-content:center; gap:6px; padding:8px; border:1px solid var(--cp-hi);
+    font:700 15px var(--head); background:rgba(10,13,16,.7)}
+.cp-intermission b {color:var(--cp-hi)}
+@media (max-width:1080px) {.cp-team {top:calc(var(--pad) + 150px)}}
+@media (max-width:900px), (max-height:560px) {.cp-team {display:none}}
+@media (max-aspect-ratio:1/1) {
+    .cp-types {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .cp-play .cp-pick small {display:none}
+}
+@media (min-aspect-ratio:1/1) and (max-height:590px) {
+    .cp-play .cp-pick small,.cp-rules,.cp-typeslabel {display:none}
+    .cp-roomlist {max-height:104px}
+    .cp-game .cp-pick,.cp-game .cp-type {min-height:44px; padding-block:4px}
+    .cp-objective {font-size:11px; padding:1px 6px}
+}
+@media (min-aspect-ratio:1/1) and (max-height:820px) and (min-height:591px) {
+    .cp-launch {gap:9px}
+    .cp-launch h1 {font-size:clamp(34px,4vw,54px)}
+    .cp-game[dir=rtl] .cp-launch h1 {font-size:clamp(46px,5.4vw,74px)}
+    .cp-intel {font-size:13px; line-height:1.35}
+    .cp-perk {display:none}
+    .cp-class svg {height:22px}
+    .cp-stats {margin:3px 0 0}
+    .cp-launch .cp-solo {min-height:50px}
+    .cp-teamsetup {gap:6px}
+    .cp-teamsetup .cp-rules,.cp-typeslabel,.cp-teamon .cp-stats,.cp-teamon .cp-intel {display:none}
+    .cp-roomlist {max-height:106px}
+}
+.cp-panel .cp-check {display:flex; flex-direction:row; align-items:center; gap:10px; min-height:44px; font-size:14px; cursor:pointer}
+.cp-check input {width:22px; height:22px; accent-color:var(--cp-hi)}
+.cp-check input:focus-visible {outline:3px solid var(--cp-hi); outline-offset:2px}
+
+@media (max-height:700px), (max-width:480px) {
+    .cp-m-quiz .cp-terminal {gap:6px; padding:10px 12px}
+    .cp-bench {padding:5px 9px; margin:0}
+    .cp-clip {height:16px; margin-top:4px}
+    .cp-stock {margin-top:4px; font-size:12px}
+    .cp-capsules {grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:6px}
+    .cp-capsules .cp-answer {min-height:46px; padding:5px 8px; overflow-wrap:anywhere}
+}
+
+.cp-arena {display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; align-items:center; text-align:start; font-weight:800}
+.cp-arena select {display:block; min-width:0; min-height:44px; padding:0 10px; color:white; background:#121e28; border:1px solid var(--cp-hi); border-radius:8px; font:inherit; cursor:pointer}
+.cp-arena select:focus-visible {outline:3px solid var(--cp-hi); outline-offset:2px}
+.cp-arena small {grid-column:1/-1; font-weight:500; color:#e2e6e9}

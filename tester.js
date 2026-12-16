@@ -1,4 +1,16 @@
 if ('serviceWorker' in navigator) {
+  const workers = navigator.serviceWorker;
+  const reportCache = () => {
+    if (workers.controller) workers.controller.postMessage('learnbox:get-cache-name');
+    else console.info('[LearnBox] No active cache controller yet');
+  };
+  workers.addEventListener('message', event => {
+    if (event.source === workers.controller && event.data?.type === 'learnbox:cache-name') {
+      console.info('[LearnBox] Active cache:', event.data.name);
+    }
+  });
+  workers.addEventListener('controllerchange', reportCache);
+  reportCache();
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/service-worker.js')
       .then(registration => {
@@ -591,6 +603,12 @@ var BaseGameComponent = Vue.component('base-game',{
           setLocalStorage('appList', [...setApp]);
           this.saved.push(appId);
         },
+        finishLearningRoute: function(route){
+            // A shared mission may outlast a personal lesson. Selection still stops immediately.
+            if (typeof this.deferLearningExit === 'function') this.deferLearningExit(route);
+            else this.$router.push(route);
+            return false;
+        },
         reloadProgress: function(){
             this.progress = getCurrentLevelProgress(this.currentAppId);
             if (this.progress.progress == this.progress.total){
@@ -598,12 +616,10 @@ var BaseGameComponent = Vue.component('base-game',{
                 if (typeof getAdventureLevelCompleteRoute === 'function') {
                     const adventureRoute = getAdventureLevelCompleteRoute(this.currentAppId);
                     if (adventureRoute) {
-                        this.$router.push(adventureRoute);
-                        return false;
+                        return this.finishLearningRoute(adventureRoute);
                     }
                 }
-                this.$router.push('/app/' + this.currentAppId);
-                return false;
+                return this.finishLearningRoute('/app/' + this.currentAppId);
 
             } else if (this.progress.progress == 0){
                 if(getLocalStorage(`${this.currentAppId}_new_items`, []).length != 0){
@@ -9714,7 +9730,7 @@ var AppComponent = Vue.component('app',{
 })
 
 
-var MenuComponent = Vue.component('menu',{
+var MenuComponent = Vue.component('learning-menu',{
     template: `
    <div>
    <div container>
@@ -10169,7 +10185,6 @@ const Login = {
 
 // Standalone games are loaded before tester.js and instantiated here, after
 // BaseGameComponent exists but before the router is finalized.
-var MomentumFactoryComponent = typeof createMomentumFactoryComponent === 'function' ? createMomentumFactoryComponent(BaseGameComponent) : null;
 var HexkeepComponent = typeof createHexkeepComponent === 'function' ? createHexkeepComponent(BaseGameComponent) : null;
 var WaterPipelineComponent = null;
 if (typeof createWaterPipelineComponent === 'function') {
@@ -10202,6 +10217,8 @@ if (typeof createCrystalArenaComponent === 'function') {
     CrystalArenaComponent = createCrystalArenaComponent(BaseGameComponent);
 }
 
+var CapturePointComponent = typeof createCapturePointComponent === 'function'
+    ? createCapturePointComponent(BaseGameComponent) : null;
 var StrikeOpsComponent = null;
 if (typeof createStrikeOpsComponent === 'function') {
     StrikeOpsComponent = createStrikeOpsComponent(BaseGameComponent);
@@ -10232,7 +10249,6 @@ const routes = [
     {path: '/login', component: Login },
 ]
 
-if (MomentumFactoryComponent) routes.push({path: '/play/momentum_factory/:currentAppId', component: MomentumFactoryComponent, props: true});
 if (HexkeepComponent) routes.push({path: '/play/hexkeep/:currentAppId', component: HexkeepComponent, props: true});
 if (WaterPipelineComponent) {
     routes.push({path: '/play/water_pipeline/:currentAppId', component: WaterPipelineComponent, props: true});
@@ -10263,6 +10279,9 @@ if (CrystalArenaComponent) {
     routes.push({path: '/play/crystal_arena/:currentAppId', component: CrystalArenaComponent, props: true});
 }
 
+if (CapturePointComponent) {
+    routes.push({path: '/play/capture_point/:currentAppId', component: CapturePointComponent, props: true});
+}
 if (StrikeOpsComponent) {
     routes.push({path: '/play/strike_ops/:currentAppId', component: StrikeOpsComponent, props: true});
 }
@@ -10411,11 +10430,6 @@ var app = new Vue({
 
             `;
         }
-    },
-    created: {
-         username: function(){
-            return getUser();
-         }
     },
     mounted() {
         if (this.username){
