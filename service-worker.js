@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-app-cache-v285-shared-capture';
+const CACHE_NAME = 'my-app-cache-v292-touch-hud';
 // Third-party libraries, vendored under /vendor at the versions index.html used
 // to pull from unpkg/cdnjs/jsdelivr/gstatic. They are listed first because they
 // are what the app cannot start without: with no internet and no local copy,
@@ -172,6 +172,8 @@ const CORE_ASSETS = [
   '/assets/capture-point/models/quay/sedan.glb',
   '/assets/capture-point/models/quay/van.glb',
   '/games/capture-point/controls.js',
+  '/games/capture-point/touch-hud.css',
+  '/games/capture-point/touch-hud.js',
   '/games/capture-point/audio.js',
   '/games/capture-point/hud.js',
   '/games/capture-point/minimap.js',

@@ -310,3 +310,46 @@ test('recoil is deterministic per kit: the marksman kicks hardest, the carbine c
     assert.equal(ctl.burst, 1);
     ctl.dispose();
 });
+
+test('dual sticks turn continuously, ignore jitter and release independently', () => {
+    const {ctl, read} = setup();
+    ctl.stickDown(pointer(1,50,10));
+    ctl.fireDown(pointer(2,44,46));
+    window.emit('pointermove',pointer(2,46,45));
+    assert.equal(read().yaw,0);
+    window.emit('pointermove',pointer(2,71,35));
+    const a = read(.1), b = read(.1);
+    assert(a.fire && b.fire && b.forward === 1 && b.yaw > a.yaw && b.pitch > a.pitch);
+    window.emit('pointercancel',pointer(2,71,35));
+    const after = read();
+    assert.equal(after.fire,false);
+    assert.equal(after.forward,1);
+    assert.equal(after.yaw,b.yaw);
+    window.emit('resize');
+    assert.equal(read().forward,0);
+    assert.equal(ctl.pointers.size,0);
+    ctl.dispose();
+});
+
+test('touch fullscreen is optional and only exits the owned game', async () => {
+    const {ctl, vm, canvas} = setup();
+    vm.touch = true;
+    let locks = 0, exits = 0;
+    window.screen = {orientation:{lock:async direction => {
+        assert.equal(direction,'landscape');
+        locks++;
+    }}};
+    canvas.parentElement = {requestFullscreen:async () => { throw Error('denied'); }};
+    await ctl.enterScreen();
+    assert.equal(locks,0);
+    canvas.parentElement.requestFullscreen = async () => { document.fullscreenElement = canvas.parentElement; };
+    document.exitFullscreen = async () => { document.fullscreenElement = null; exits++; };
+    await ctl.enterScreen();
+    assert.equal(locks,1);
+    ctl.leaveScreen();
+    assert.equal(exits,1);
+    await ctl.enterScreen();
+    document.fullscreenElement = {};
+    ctl.dispose();
+    assert.equal(exits,1);
+});

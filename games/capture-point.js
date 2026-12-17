@@ -49,7 +49,7 @@ function createCapturePointComponent(BaseGameComponent) {
             const difficulty = CaptureSim.difficultyKey(prefs.difficulty);
             const profile = getLocalStorage('captureProfile', {}) || {};
             return {
-                ...CaptureHud.data(),
+                ...CaptureHud.data(), quickSlot:0,
                 mapId, maps:CaptureMap.maps, mode:'entry', en:prefs.en === true, kit:Number.isInteger(prefs.kit) && prefs.kit >= 0 && prefs.kit < 3 ? prefs.kit : 0,
                 quality:prefs.quality || 'auto', volume:typeof prefs.volume === 'number' ? prefs.volume : .5, calm:prefs.calm === true,
                 sensitivity:typeof prefs.sensitivity === 'number' ? prefs.sensitivity : 1,
@@ -78,6 +78,10 @@ function createCapturePointComponent(BaseGameComponent) {
         },
         computed:{
             ...CaptureHud.computed,
+            activeSlot() {
+                const slots = this.gearSlots;
+                return slots[this.quickSlot].have ? this.quickSlot : Math.max(0, slots.findIndex(g => g.have));
+            },
             sim() { return CaptureSim.forMap(this.s.mapId); },
             arena() { return this.sim.map.spec; },
             me() { return this.s.players[this.pid]; },
@@ -119,6 +123,7 @@ function createCapturePointComponent(BaseGameComponent) {
                 }, 700);
             },
             mode(now, before) {
+                if (now === 'entry') this._controls.leaveScreen();
                 if (now === 'entry' || before === 'entry') this.watchLobby();
                 // Car models that arrived mid-match go in at the next entry screen.
                 if (now === 'entry' && this._modelsStale) { this._modelsStale = false; this.buildRenderer(); }
@@ -170,6 +175,14 @@ function createCapturePointComponent(BaseGameComponent) {
         },
         methods:{
             ...CaptureHud.methods,
+            useQuickSlot() {
+                const item = this.gearSlots[this.activeSlot];
+                if (item.nade) {
+                    if (this.aimNade) return;
+                    this.throwStart(item.nade);
+                    this.throwRelease(item.nade);
+                } else item.act();
+            },
             create() {
                 // BaseGameComponent calls create on entry. Wait for a study request.
                 this._lastEvent = 0;
@@ -434,6 +447,8 @@ function createCapturePointComponent(BaseGameComponent) {
             },
             solo() {
                 if (this.mode !== 'entry' && this.mode !== 'over') return;
+                this._controls.enterScreen();
+                this.quickSlot = 0;
                 this._audio.unlock();
                 this.rearm();
                 this.results = null;
@@ -500,6 +515,7 @@ function createCapturePointComponent(BaseGameComponent) {
             // room: an open room's id, or 'new' to open one starting with the chosen match type.
             team(room) {
                 if (this.mode !== 'entry' || this._room) return;
+                this._controls.enterScreen();
                 this.closeLobby();
                 this._audio.unlock();
                 if (!this.nick.trim()) this.nick = this.tr('טייס ', 'Pilot ')+(10+Math.floor(Math.random()*90));

@@ -41,6 +41,10 @@
                 this.wheelAt = now;
                 vm.cycleWeapon();
             }, {passive:true});
+            listen(window, 'resize', () => { if (vm.touch) this.reset(); });
+            listen(document, 'fullscreenchange', () => {
+                if (this.screenRoot && document.fullscreenElement !== this.screenRoot) this.leaveScreen();
+            });
             listen(window, 'blur', () => this.reset());
             listen(document, 'visibilitychange', () => { if (document.hidden) this.reset(); });
             listen(window, 'pointermove', e => {
@@ -70,6 +74,33 @@
                 if (!this.locked) this.wantLock = false;
                 else if (!this.wantLock || !this.playing) document.exitPointerLock();
             });
+        }
+
+        // Called synchronously from Start. CSS still fills the viewport on
+        // browsers that reject fullscreen or don't support orientation locking.
+        async enterScreen() {
+            if (!this.vm.touch || this.dead || this.screenRoot) return;
+            const el = this.canvas.parentElement;
+            if (!el || !el.requestFullscreen || document.fullscreenElement) return;
+            this.screenRoot = el;
+            try {
+                await el.requestFullscreen();
+                if (document.fullscreenElement !== el) return;
+                if (this.screenRoot !== el || this.dead) {
+                    await document.exitFullscreen();
+                    return;
+                }
+                await window.screen.orientation?.lock?.('landscape');
+            } catch (_) {
+                if (document.fullscreenElement !== el) this.screenRoot = null;
+            }
+        }
+        leaveScreen() {
+            const el = this.screenRoot;
+            if (!el) return;
+            this.screenRoot = null;
+            try { window.screen.orientation?.unlock?.(); } catch (_) {}
+            if (document.fullscreenElement === el) document.exitFullscreen().catch(() => {});
         }
 
         get playing() { return !this.dead && this.vm.mode === 'play' && !document.hidden; }
@@ -197,6 +228,10 @@
             if (!this.locked && el.setPointerCapture) {
                 try { el.setPointerCapture(e.pointerId); } catch (_) { /* window handles release */ }
             }
+            if (kind === 'fire' && touch) {
+                p.radius = Math.max(1, el.getBoundingClientRect().width * .27);
+                p.dx = p.dy = 0;
+            }
             if (kind === 'stick') {
                 p.rect = el.getBoundingClientRect();
                 this.move(e);
@@ -215,6 +250,14 @@
                 this.forward = -y/scale;
                 p.el.style.setProperty('--cp-stick-x', this.right*radius+'px');
                 p.el.style.setProperty('--cp-stick-y', -this.forward*radius+'px');
+            } else if (p.kind === 'fire' && p.touch) {
+                // Relative to first contact, so a slightly off-centre tap stays on target.
+                const x = e.clientX-p.x, y = e.clientY-p.y;
+                const scale = Math.max(p.radius, Math.hypot(x,y));
+                p.dx = x/scale;
+                p.dy = y/scale;
+                p.el.style.setProperty('--cp-stick-x', p.dx*p.radius+'px');
+                p.el.style.setProperty('--cp-stick-y', p.dy*p.radius+'px');
             } else if (p.kind === 'look' && !this.locked) {
                 const dx = e.clientX-p.x, dy = e.clientY-p.y;
                 p.x = e.clientX;
@@ -235,8 +278,8 @@
             if (!p) return;
             this.pointers.delete(id);
             if (p.kind === 'nade') this.vm.throwRelease(p.nade, !ended);
-            else if (p.kind === 'stick') {
-                this.right = this.forward = 0;
+            else if (p.kind === 'stick' || (p.kind === 'fire' && p.touch)) {
+                if (p.kind === 'stick') this.right = this.forward = 0;
                 p.el.style.removeProperty('--cp-stick-x');
                 p.el.style.removeProperty('--cp-stick-y');
             } else if (ended && !p.blocked && !this.vm.inShelter && p.kind === 'look' && p.touch && p.drag < 10 && this.playing) {
@@ -273,7 +316,15 @@
             if (steer) this.turn(steer.x, steer.y, dt*1.65);
             const shift = k.has('ShiftLeft') || k.has('ShiftRight');
             let lungs = false;
-            for (const p of this.pointers.values()) if (p.kind === 'breath') lungs = true;
+            for (const p of this.pointers.values()) {
+                if (p.kind === 'breath') lungs = true;
+                if (p.kind !== 'fire' || !p.touch) continue;
+                const distance = Math.hypot(p.dx,p.dy);
+                if (distance > .14) {
+                    const speed = ((distance-.14)/.86)**2;
+                    this.turn(p.dx, p.dy*.72, 2.8*dt*speed/distance);
+                }
+            }
             // The previous frame's effective sights (no sights while reloading or sprinting).
             const aiming = !!this.vm.ads;
             this.breathe(dt, aiming && (shift || lungs));
@@ -410,6 +461,7 @@
 
         dispose() {
             this.dead = true;
+            this.leaveScreen();
             this.reset();
             for (const remove of this.unbind.splice(0)) remove();
         }

@@ -275,7 +275,7 @@ var CaptureHud = (function () {
                     <bdi :class="'cp-'+f.a">{{f.who}}</bdi><i class="material-icons">{{f.icon}}</i><bdi :class="'cp-'+f.b">{{f.what}}</bdi>
                 </li>
             </ol>
-            <div class="cp-vitals cp-glass" dir="ltr">
+            <div v-if="!touch" class="cp-vitals cp-glass" dir="ltr">
                 <span class="cp-hp"><i class="material-icons">favorite</i><b>{{Math.ceil(Math.max(0,me.hp))}}</b></span>
                 <div class="cp-bar"><span :style="{width:Math.max(0,me.hp)+'%'}"></span></div>
                 <div class="cp-plates" :title="tr('שריון','Armor')"><i v-for="n in 5" :key="n" :class="{'cp-on':me.armor>=n*10}"></i></div>
@@ -285,7 +285,7 @@ var CaptureHud = (function () {
                     <small dir="auto">{{tr('רצף','Streak')}} <bdi>{{me.streak}}</bdi></small>
                 </div>
             </div>
-            <div class="cp-gear" dir="ltr" role="group" :aria-label="tr('ציוד','Equipment')">
+            <div v-if="!touch" class="cp-gear" dir="ltr" role="group" :aria-label="tr('ציוד','Equipment')">
                 <span class="cp-gcharge" :class="{'cp-burst':chargeFx>.05}" :title="tr('מטעני ציוד','Equipment charges')"><i v-for="n in gearMax" :key="n" :class="{'cp-on':me.charges>=n}"></i></span>
                 <button v-for="g in gearSlots" :key="g.slot" class="cp-gslot" :class="['cp-g-'+g.slot,{'cp-have':g.have,'cp-arming':g.arm>0,'cp-active':g.active}]"
                     :style="{'--arm':g.arm}" :aria-label="g.label" :title="g.label"
@@ -293,7 +293,7 @@ var CaptureHud = (function () {
                     <i class="material-icons" aria-hidden="true">{{g.icon}}</i><b v-if="g.count" aria-hidden="true">{{g.count}}</b><kbd v-if="!touch">{{g.key}}</kbd>
                 </button>
             </div>
-            <div class="cp-ammo cp-glass" dir="ltr" :class="{'cp-low':ammoState && !me.weapon,'cp-heavy':me.weapon && me.heavy}">
+            <div v-if="!touch" class="cp-ammo cp-glass" dir="ltr" :class="{'cp-low':ammoState && !me.weapon,'cp-heavy':me.weapon && me.heavy}">
                 <template v-if="me.weapon && me.heavy">
                 <small>{{gearInfo[me.heavy].name}}</small>
                 <div><b>{{me.heavyAmmo}}</b><span>{{tr('נשק מיוחד','special')}}</span></div>
@@ -312,20 +312,22 @@ var CaptureHud = (function () {
             <div class="cp-prompts">
                 <strong class="cp-glass cp-down" v-if="me.recovery>0">{{downBy ? tr('נוטרלתם על ידי ','Shut down by ')+downBy+' · ' : ''}}{{tr('חוזרים לקרב בעוד','Redeploying in')}} <bdi>{{Math.ceil(me.recovery)}}</bdi></strong>
                 <button v-else-if="nearby==='study'" class="cp-interact cp-main" @click="ask('study')">
-                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">menu_book</i>{{tr('לימוד במחסה · '+studyReward+' כדורים לכל תשובה נכונה','Study in the shelter · '+studyReward+' rounds per correct answer')}}
+                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">menu_book</i>{{touch ? tr('לימוד · '+studyReward+' כדורים','Study · +'+studyReward) : tr('לימוד במחסה · '+studyReward+' כדורים לכל תשובה נכונה','Study in the shelter · '+studyReward+' rounds per correct answer')}}
                 </button>
                 <button v-else-if="nearby==='armory'" class="cp-interact cp-main" @click="ask('armory')">
-                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">inventory_2</i>{{tr('נשקייה · בחירת ציוד במטענים','Armory · spend your charges')}}
+                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">inventory_2</i>{{touch ? tr('נשקייה','Armory') : tr('נשקייה · בחירת ציוד במטענים','Armory · spend your charges')}}
                 </button>
                 <span v-else-if="inShelter" class="cp-glass">{{tr('במחסה · לא יורים מכאן. צאו מהפתח כדי להילחם','In shelter · no firing from here. Step out to fight')}}</span>
                 <span v-else-if="ammoState==='out'" class="cp-glass cp-warn"><i class="material-icons" aria-hidden="true">menu_book</i>{{tr('אין תחמושת · חזרו למחסה וענו על שאלות','Out of ammo · get to a shelter and answer questions')}}</span>
-                <span v-else-if="s.time<12" class="cp-glass">{{touch?tr('גררו לתנועה ולכיוון · לחצו לירי','Drag to move and aim · Tap to fire'):tr('לחצו על המסך כדי לנעול את העכבר · WASD תנועה · Space קפיצה · C כריעה','Click the view to lock the mouse · WASD move · Space jump · C crouch')}}</span>
+                <span v-else-if="!touch && s.time<12" class="cp-glass">{{tr('לחצו על המסך כדי לנעול את העכבר · WASD תנועה · Space קפיצה · C כריעה','Click the view to lock the mouse · WASD move · Space jump · C crouch')}}</span>
             </div>
             <div class="cp-scoreboard cp-glass" v-if="board">${board}</div>
-            <button v-if="touch" class="cp-stick" :aria-label="tr('תנועה','Move')" @pointerdown="stickDown"><span></span></button>
-            <button v-if="touch" class="cp-fire" :disabled="inShelter" @pointerdown="fireDown" :aria-label="tr('ירי','Fire')"><i class="material-icons">gps_fixed</i></button>
+            <battle-touch v-if="touch" :en="en" :hp="Math.ceil(Math.max(0,me.hp))" :armor="me.armor"
+                :ammo="me.weapon ? me.heavyAmmo : me.mag+' / '+me.reserve" :reload="reloadT"
+                :items="gearSlots" :selected="activeSlot" :blocked="inShelter || me.recovery>0"
+                @move="stickDown" @fire="fireDown" @reload="reloadWeapon" @quick="useQuickSlot" @choose="quickSlot=$event"></battle-touch>
+            <button v-if="touch && me.charge && !inShelter" class="cp-mobile-emp" @click="pulse" aria-label="EMP"><i class="material-icons">blur_on</i></button>
             <button v-if="touch" class="cp-sights" @click="toggleAds" :aria-pressed="ads" :aria-label="tr('כוונת','Sights')"><i class="material-icons">center_focus_strong</i></button>
-            <button v-if="touch" class="cp-reload" @click="reloadWeapon" :aria-label="tr('טעינה','Reload')"><i class="material-icons">autorenew</i></button>
             <button v-if="touch" class="cp-crouch" @click="toggleCrouch" :aria-pressed="crouch" :aria-label="tr('כריעה','Crouch')"><i class="material-icons">keyboard_double_arrow_down</i></button>
             <button v-if="touch" class="cp-jump" @click="jump" :aria-label="tr('קפיצה','Jump')"><i class="material-icons">keyboard_double_arrow_up</i></button>
             <button v-if="touch" class="cp-tab" @click="board=!board" :aria-pressed="board" :aria-label="tr('לוח תוצאות','Scoreboard')"><i class="material-icons">leaderboard</i></button>
@@ -421,7 +423,7 @@ var CaptureHud = (function () {
         palette, contrast, sides,
         data: function () { return {cpPage:'', rifles:rifles}; },
         template: `
-            <div class="cp-game" :dir="en?'ltr':'rtl'" :lang="en?'en':'he'" :style="cpPalette">
+            <div class="cp-game" :class="{'cp-mobile':touch}" :dir="en?'ltr':'rtl'" :lang="en?'en':'he'" :style="cpPalette">
                 <canvas ref="scene" class="cp-scene" tabindex="-1" @pointerdown="lookDown" @contextmenu.prevent></canvas>
                 ${entry}
                 ${hud}
