@@ -31,6 +31,7 @@ apps =  {
             {icon: 'map', name:'מבוך הקלף', type: 'app', appType: 'scribble_dungeon', listName: 'QUESTION', questionIndex: 'english_name', resultIndex: 'question_word_hebrew', setItems: 6, title: 'בחרו את הדלת הנכונה וציירו את המבוך'},
             {icon: 'gps_fixed', name:'כוח פריצה', type: 'app', appType: 'strike_ops', listName: 'QUESTION', questionIndex: 'english_name', resultIndex: 'question_word_hebrew', setItems: 3, title: 'פגעו בחייל עם התשובה הנכונה'},
             {icon: 'flag', name:'מבצע כיבוש', type: 'app', appType: 'capture_point', listName: 'QUESTION', questionIndex: 'english_name', resultIndex: 'question_word_hebrew', setItems: 3, title: 'החזירו את האור לאי המעופף!'},
+            {icon: 'castle', name:'המצור על הממלכה', type: 'app', appType: 'kingdom_siege', hidden: true, listName: 'QUESTION', questionIndex: 'english_name', resultIndex: 'question_word_hebrew', setItems: 3, title: 'כבשו את הדגלים והגנו על הממלכה!'},
           ]
         },
         {icon: 'format_shapes', name:'שם לאות', type: 'app', appType: 'mcq', listName: 'ABC', questionIndex: 'hebrewTransliteration', resultIndex: 'englishLowerCase' },
@@ -690,6 +691,7 @@ apps =  {
           ],
         },
         {icon: 'flag', name:'מבצע כיבוש - אותיות', type: 'app', appType: 'capture_point', listName: 'ABC', questionIndex: 'hebrewTransliteration', resultIndex: 'englishLowerCase', setItems: 4},
+        {icon: 'castle', name:'המצור על הממלכה - אותיות', type: 'app', appType: 'kingdom_siege', hidden: true, listName: 'ABC', questionIndex: 'hebrewTransliteration', resultIndex: 'englishLowerCase', setItems: 4, title: 'כבשו את הדגלים והגנו על הממלכה!'},
       ]
     },
     {
@@ -708,6 +710,7 @@ apps =  {
         {icon: 'auto_fix_high', name:'דו-קרב הקוסמים - כפל', type: 'app', appType: 'wizard_duel', listName: 'MULTIPLICATION', questionIndex: 'question', resultIndex: 'answer', setItems: 10, title: 'ענה נכון והטל כדורי אש על המפלצת!'},
         {icon: 'map', name:'מבוך הקלף - כפל', type: 'app', appType: 'scribble_dungeon', listName: 'MULTIPLICATION', questionIndex: 'question', resultIndex: 'answer', setItems: 10, title: 'בחרו את הדלת הנכונה וציירו את המבוך'},
         {icon: 'flag', name:'מבצע כיבוש - כפל', type: 'app', appType: 'capture_point', listName: 'MULTIPLICATION', questionIndex: 'question', resultIndex: 'answer', setItems: 10},
+        {icon: 'castle', name:'המצור על הממלכה - כפל', type: 'app', appType: 'kingdom_siege', hidden: true, listName: 'MULTIPLICATION', questionIndex: 'question', resultIndex: 'answer', setItems: 10, title: 'כבשו את הדגלים והגנו על הממלכה!'},
       ]
     },
     {

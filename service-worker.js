@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-app-cache-v292-touch-hud';
+const CACHE_NAME = 'my-app-cache-v317-disable-test-stock';
 // Third-party libraries, vendored under /vendor at the versions index.html used
 // to pull from unpkg/cdnjs/jsdelivr/gstatic. They are listed first because they
 // are what the app cannot start without: with no internet and no local copy,
@@ -172,12 +172,22 @@ const CORE_ASSETS = [
   '/assets/capture-point/models/quay/sedan.glb',
   '/assets/capture-point/models/quay/van.glb',
   '/games/capture-point/controls.js',
-  '/games/capture-point/touch-hud.css',
   '/games/capture-point/touch-hud.js',
+  '/games/capture-point/touch-hud.css',
   '/games/capture-point/audio.js',
   '/games/capture-point/hud.js',
   '/games/capture-point/minimap.js',
   '/games/capture-point.js',
+  '/games/kingdom-world.js',
+  '/games/kingdom-landscape.js',
+  '/games/kingdom-models.js',
+  '/games/kingdom-architecture.js',
+  '/games/kingdom-knights.js',
+  '/games/kingdom-gauntlet.js',
+  '/games/kingdom-magic.js',
+  '/games/kingdom-view.js',
+  '/games/kingdom-siege.js',
+  '/games/kingdom-siege.css',
   '/games/capture-point.css',
   '/tools/scribble-bridge-preview.html',
   '/tools/scribble-magic-door-preview.html',
@@ -352,6 +362,15 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // LearnBox's portal is not this app's page: leave its navigations to the
+  // browser, so an expired sign-in reaches the login screen instead of a
+  // cached copy of this app.
+  const navPath = new URL(event.request.url).pathname;
+  if (event.request.mode === 'navigate'
+      && (navPath === '/portal' || navPath.indexOf('/portal/') === 0)) {
+    return;
+  }
+
   // Network-first for navigations, scripts and stylesheets (so updates show
   // without waiting for a cache bump). Styles matter as much as scripts here: a
   // reload that pairs fresh JS with a stale stylesheet renders a broken game.
@@ -371,6 +390,11 @@ self.addEventListener('fetch', event => {
         return response;
       }).catch(() => {
         if (event.request.mode === 'navigate') {
+          // At "/" LearnBox redirects to its portal; while online a failure
+          // there is a sign-in problem, not a reason to show this app.
+          if (navPath === '/' && self.navigator.onLine) {
+            return Response.error();
+          }
           const page = new URL(event.request.url).pathname.endsWith('/adventure.html')
             ? '/adventure.html' : '/index.html';
           return caches.match(page);
@@ -378,6 +402,21 @@ self.addEventListener('fetch', event => {
         return caches.match(event.request);
       })
     );
+    return;
+  }
+
+  // Cache the island models on first play, keeping other games lightweight.
+  if (navPath.startsWith('/assets/kingdom/') && navPath.endsWith('.glb')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const stored = await cache.match(event.request);
+      if (stored) return stored;
+      const asset = await fetch(event.request);
+      if (asset.status === 200) {
+        try { await cache.put(event.request, asset.clone()); } catch (_) { /* storage full */ }
+      }
+      return asset;
+    })());
     return;
   }
 

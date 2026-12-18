@@ -12,7 +12,7 @@ var CaptureSim = (function () {
         if (!cache.has(map.id)) cache.set(map.id, make(map));
         return cache.get(map.id);
     }
-    return forMap('harbor');
+    return Object.assign(forMap('harbor'), {forWorld:make});
     function make(M) {
         const zones = M.zones, bunker = M.bunker;
         // Rifle ammunition is earned. A player deploys empty; every correct answer
@@ -709,14 +709,13 @@ var CaptureSim = (function () {
         }
 
         function fire(s, p) {
-            if (p.reload || !exposed(s, p)) return;
-            if (!p.mag) { reload(p); return; }
             const kit = kits[p.kit];
+            if (!exposed(s, p)) return;
+            if (!kit.melee && (p.reload || !p.mag)) { reload(p); return; }
             p.shots++;
             shootRay(s, p, kit, '');
-            p.mag--;
             p.cool = kit.rate;
-            if (!p.mag) reload(p);
+            if (!kit.melee && !--p.mag) reload(p);
         }
 
         // The Storm rotary gun spins up while the trigger is held, then empties its
@@ -755,7 +754,7 @@ var CaptureSim = (function () {
             const n = p.shots+p.heavyShots*7;
             yaw += spread*Math.sin(n*12.9898)*Math.cos(n*4.1414);
             pitch += spread*.7*Math.sin(n*78.233+1.3);
-            const range = 95;
+            const range = kit.reach || 95;
             let dx = Math.sin(yaw)*Math.cos(pitch), dy = Math.sin(pitch), dz = -Math.cos(yaw)*Math.cos(pitch);
             // Light aim help: a round that only just misses a visible robot is guided
             // onto its chest. Wider for touch, tight through the sights.
@@ -1540,6 +1539,8 @@ var CaptureSim = (function () {
                     if (u.team === 'red') red++; else blue++;
                     inside.push(u);
                 }
+                // Planted standards count for presence only, never for personal XP.
+                if (z.standard && z.standard.hp>0 && z.standard.until>s.time) blue++;
                 const was = z.contested;
                 z.blue = blue; z.red = red;
                 z.contested = blue > 0 && red > 0;

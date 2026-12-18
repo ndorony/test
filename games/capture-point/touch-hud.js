@@ -17,6 +17,10 @@ Vue.component('battle-touch', {
         document.removeEventListener('visibilitychange',this.cancel);
     },
     methods:{
+        wheelPosition(i) {
+            const angle=2*Math.PI*i/this.items.length;
+            return {left:Math.round(54*Math.sin(angle))+'px',top:Math.round(-54*Math.cos(angle))+'px'};
+        },
         closeWheel(e) {
             if (!this.open) return;
             e.stopPropagation();
@@ -41,7 +45,8 @@ Vue.component('battle-touch', {
             const x = e.clientX-this._x, y = e.clientY-this._y;
             const distance = Math.hypot(x,y);
             if (distance > 22) this.open = true;
-            this.hover = distance < 22 ? -1 : (Math.round(Math.atan2(x,-y)*2/Math.PI)+4)%4;
+            const n=this.items.length;
+            this.hover = distance < 22 ? -1 : (Math.round(Math.atan2(x,-y)*n/(2*Math.PI))+n)%n;
         },
         end(e) {
             if (this._pointer !== e.pointerId) return;
@@ -83,7 +88,7 @@ Vue.component('battle-touch', {
         </button>
         <template v-if="open">
           <button type="button" v-for="(item,i) in items" :key="i" :disabled="!item.have"
-                  class="bt-item" :class="['bt-pos'+i,{'bt-lit':hover===i,'bt-selected':selected===i}]"
+                  class="bt-item" :style="wheelPosition(i)" :class="{'bt-lit':hover===i,'bt-selected':selected===i}"
                   :aria-label="item.label" @click="choose(i)">
             <svg v-if="item.path" viewBox="0 0 24 24"><path :d="item.path"/></svg>
             <i v-else class="material-icons">{{item.icon}}</i><b v-if="item.count">{{item.count}}</b>
