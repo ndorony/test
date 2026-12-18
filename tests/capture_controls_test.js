@@ -205,11 +205,12 @@ test('quiz digits 1-4 answer the shown options once, never during feedback', () 
     ctl.dispose();
 });
 
-test('the first click on the view locks the pointer; locked clicks fire; Esc unlock pauses', () => {
+test('the first click locks and fires; locked clicks fire; Esc unlock pauses', () => {
     const {vm, ctl, canvas, calls, read} = setup();
     ctl.lookDown(pointer(1, 450, 300, 'mouse', canvas));
     assert.equal(ctl.locked, true, 'pointer locked');
-    assert.equal(read().fire, false, 'the locking click does not fire');
+    assert.equal(read().fire, true, 'locking does not consume the shot');
+    window.emit('pointerup', pointer(1,450,300,'mouse',canvas));
     document.emit('pointerlockchange');
     document.emit('mousemove', {movementX:40, movementY:-30});
     const c = read();
@@ -242,7 +243,7 @@ test('touch stick moves, swipe turns, fire button fires; releases stop', () => {
     const before = read();
     window.emit('pointermove', pointer(2, 80, 90));
     const after = read();
-    assert(vm.touch && after.fire && after.forward === 1 && after.sprint && after.yaw > before.yaw);
+    assert(vm.touch && after.fire && after.forward === 1 && !after.sprint && after.yaw > before.yaw);
     window.emit('pointercancel', pointer(1, 50, 0));
     window.emit('lostpointercapture', pointer(3, 10, 10));
     window.emit('pointerup', pointer(2, 80, 90));
@@ -253,6 +254,86 @@ test('touch stick moves, swipe turns, fire button fires; releases stop', () => {
     ctl.lookDown(pointer(4, 20, 20));
     window.emit('pointerup', pointer(4, 20, 20));
     assert.equal(read().fire, true);
+    ctl.dispose();
+});
+
+test('right mouse sights and left trigger release independently while walking', () => {
+    const {ctl,canvas,key,read}=setup();
+    key('KeyW'); key('ShiftLeft');
+    window.emit('mousedown',{button:2,buttons:2,target:canvas});
+    const aim=read();
+    assert(ctl.rifleSights(aim,.1,true) && !aim.fire && !aim.sprint && aim.forward===1);
+    window.emit('mousedown',{button:0,buttons:3,target:canvas});
+    assert(read(.1).fire && read().fire);
+    window.emit('mouseup',{button:0,buttons:2});
+    assert(!read().fire && ctl.ads);
+    window.emit('mouseup',{button:2,buttons:0});
+    assert(!ctl.ads && read().sprint);
+    ctl.dispose();
+});
+
+test('hold the view while walking, steer in sights and release without stopping the stick', () => {
+    const {ctl, read} = setup();
+    ctl.stickDown(pointer(1,50,0));
+    assert(read().sprint);
+    ctl.lookDown(pointer(2,240,120));
+    for(let i=0;i<4;i++) {
+        const input=read(.1);
+        assert.equal(ctl.rifleSights(input,.1,true),i>=2);
+        assert.equal(input.forward,1);
+        assert.equal(input.fire,false);
+        if(i>=2) assert.equal(input.sprint,false);
+    }
+    window.emit('pointermove',pointer(2,270,120));
+    const aimed=read();
+    assert(aimed.yaw>0 && aimed.aimHeld && !aimed.fire);
+    window.emit('pointerup',pointer(2,270,120));
+    const release=read(.1);
+    assert(release.fire && release.forward===1 && !release.aimHeld);
+    assert(!read().fire);
+    ctl.dispose();
+});
+
+test('swiping, cancelling aim or entering shelter never queues a touch shot', () => {
+    const {ctl,vm,read}=setup();
+    ctl.lookDown(pointer(1,80,80));
+    window.emit('pointermove',pointer(1,120,80));
+    assert(!read(.4).aimHeld);
+    window.emit('pointerup',pointer(1,120,80));
+    assert(!read().fire);
+    ctl.lookDown(pointer(2,80,80));
+    assert(read(.4).aimHeld);
+    window.emit('pointercancel',pointer(2,80,80));
+    assert(!read().fire);
+    ctl.lookDown(pointer(3,80,80));
+    assert(read(.4).aimHeld);
+    vm.inShelter=true;
+    assert(!read().aimHeld);
+    vm.inShelter=false;
+    window.emit('pointerup',pointer(3,80,80));
+    assert(!read().fire);
+    ctl.dispose();
+});
+
+test('aim while walking, then restore sprint without firing extra shots', () => {
+    const {ctl, key, up, read} = setup();
+    key('KeyW'); key('KeyD'); key('ShiftLeft'); key('KeyJ');
+    function frame(){
+        const input=read(.1);
+        ctl.rifleSights(input,.1,true);
+        assert.equal(input.forward,1);
+        assert.equal(input.right,1);
+        return [input.fire,input.ads,input.sprint];
+    }
+    assert.deepEqual(frame(),[true,true,false]);
+    up('KeyJ');
+    assert.deepEqual(frame(),[false,true,false]);
+    frame();
+    assert.deepEqual(frame(),[false,false,true]);
+    ctl.toggleAds();
+    assert.deepEqual(frame(),[false,true,false]);
+    ctl.reset();
+    assert.equal(ctl.rifleSights(read(),.01,true),false);
     ctl.dispose();
 });
 
@@ -309,4 +390,47 @@ test('recoil is deterministic per kit: the marksman kicks hardest, the carbine c
     assert(ctl.pitch > pitch);
     assert.equal(ctl.burst, 1);
     ctl.dispose();
+});
+
+test('dual sticks turn continuously, ignore jitter and release independently', () => {
+    const {ctl, read} = setup();
+    ctl.stickDown(pointer(1,50,10));
+    ctl.fireDown(pointer(2,44,46));
+    window.emit('pointermove',pointer(2,46,45));
+    assert.equal(read().yaw,0);
+    window.emit('pointermove',pointer(2,71,35));
+    const a = read(.1), b = read(.1);
+    assert(a.fire && b.fire && b.forward === 1 && b.yaw > a.yaw && b.pitch > a.pitch);
+    window.emit('pointercancel',pointer(2,71,35));
+    const after = read();
+    assert.equal(after.fire,false);
+    assert.equal(after.forward,1);
+    assert.equal(after.yaw,b.yaw);
+    window.emit('resize');
+    assert.equal(read().forward,0);
+    assert.equal(ctl.pointers.size,0);
+    ctl.dispose();
+});
+
+test('touch fullscreen is optional and only exits the owned game', async () => {
+    const {ctl, vm, canvas} = setup();
+    vm.touch = true;
+    let locks = 0, exits = 0;
+    window.screen = {orientation:{lock:async direction => {
+        assert.equal(direction,'landscape');
+        locks++;
+    }}};
+    canvas.parentElement = {requestFullscreen:async () => { throw Error('denied'); }};
+    await ctl.enterScreen();
+    assert.equal(locks,0);
+    canvas.parentElement.requestFullscreen = async () => { document.fullscreenElement = canvas.parentElement; };
+    document.exitFullscreen = async () => { document.fullscreenElement = null; exits++; };
+    await ctl.enterScreen();
+    assert.equal(locks,1);
+    ctl.leaveScreen();
+    assert.equal(exits,1);
+    await ctl.enterScreen();
+    document.fullscreenElement = {};
+    ctl.dispose();
+    assert.equal(exits,1);
 });

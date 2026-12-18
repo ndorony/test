@@ -1,0 +1,126 @@
+/* Physical thumb positions stay fixed in both languages. */
+.ks-root.ks-match {
+    position:fixed; inset:0; width:100%; height:100%; min-height:0; max-height:none;
+    border:0; border-radius:0; margin:0; z-index:1200; overscroll-behavior:none;
+}
+.cp-hud.cp-touch,.ks-match .ks-hud {
+    --edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+    --floor:max(10px,env(safe-area-inset-bottom));
+    --roof:max(8px,env(safe-area-inset-top));
+    --pad-size:clamp(82px,min(14vw,30dvh),138px);
+    --side:max(var(--edge),4.5vw);
+    --base:max(var(--floor),8dvh);
+    --inner:calc(var(--side) + var(--pad-size) + 8px);
+    --above:calc(var(--base) + var(--pad-size) + 8px);
+    --gold:#ffcf71;
+    user-select:none; -webkit-touch-callout:none; touch-action:none;
+}
+.bt-hud {position:absolute; inset:0; pointer-events:none; font:700 15px Arial,sans-serif; color:#fff}
+.bt-hud *, .ks-match .ks-actions button {box-sizing:border-box}
+.bt-hud button,.cp-hud.cp-touch :is(.cp-jump,.cp-crouch,.cp-sights,.cp-lungs,.cp-tab,.cp-pause,.cp-mobile-emp),
+.ks-match .ks-actions .ks-btn {
+    position:absolute; display:flex; align-items:center; justify-content:center; padding:0;
+    width:46px; height:46px; min-width:44px; min-height:44px; border-radius:50%;
+    color:white; background:#09152699; border:1px solid #ffffff88; box-shadow:0 2px 6px #0003;
+    pointer-events:auto; touch-action:none; cursor:pointer; text-shadow:0 1px 3px #000;
+}
+.bt-hud button:focus-visible,.ks-match .ks-actions button:focus-visible {outline:3px solid var(--gold); outline-offset:2px}
+.bt-hud button:disabled {opacity:.45}
+.bt-hud button .material-icons {font-size:23px}
+.bt-hud .bt-pad {
+    bottom:var(--base); width:var(--pad-size); height:var(--pad-size); background:#101a272e;
+    border:1.5px solid #ffffff90; box-shadow:inset 0 0 12px #0003;
+}
+.bt-move {left:var(--side)}
+.bt-fire {right:var(--side)}
+.bt-pad i {
+    display:grid; place-items:center; width:51%; height:51%; background:#ffffff50; border:1px solid #fff9;
+    transform:translate(var(--cp-stick-x,0px),var(--cp-stick-y,0px)); border-radius:50%; pointer-events:none;
+}
+.bt-fire i {background:#23190d88; color:var(--gold); border:2px solid}
+.bt-fire:active i,.cp-hud.cp-touch button[aria-pressed=true],.bt-hud .bt-lit {background:var(--gold); color:#161924; text-shadow:none}
+.bt-bar {
+    position:absolute; bottom:var(--floor); left:50%; transform:translateX(-50%);
+    height:46px; display:flex; gap:10px; align-items:center; padding-left:12px;
+    border-radius:10px; background:#08111ee0; border:1px solid #ffffff66; white-space:nowrap;
+}
+.bt-life {color:#82efc1}
+.bt-life small {color:#ade0ff}
+.bt-meter {width:48px; height:5px; background:#fff4; border-radius:4px; overflow:hidden}
+.bt-meter span {display:block; background:#82efc1; height:100%}
+.bt-bar button {position:static; border:none; background:none; box-shadow:none; font:inherit; gap:7px}
+.bt-bar .bt-ammo {color:var(--gold); width:auto}
+.bt-ammo i {color:#fff}
+.bt-bar .bt-grid {border-radius:0 10px 10px 0; border-left:1px solid #fff4}
+.bt-wheel {
+    position:absolute; right:calc(var(--side) + var(--pad-size) - 48px); bottom:var(--above);
+    width:46px; height:46px; z-index:5;
+}
+.bt-hud .bt-quick {color:var(--gold)}
+.bt-wheel button {left:0; top:0; background:#101c2ad9}
+.bt-wheel b {position:absolute; bottom:0; right:2px; font:800 13px Arial; color:white; text-shadow:0 1px 3px black}
+.bt-wheel svg {width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round}
+.bt-shade {position:absolute; inset:0; background:#07142352; pointer-events:auto; z-index:4}
+.bt-open:before {content:""; position:absolute; inset:-58px; border-radius:50%; background:#091524c9; border:1px solid #fff5}
+.bt-wheel .bt-selected {border:2px solid var(--gold)}
+.bt-caption {position:absolute; top:0; right:114px; padding:5px 10px; border-radius:7px; width:max-content; max-width:200px; background:#071423ed; font-size:13px}
+.bt-rotate {display:none}
+.cp-hud.cp-touch .cp-top {left:50%; right:auto; transform:translateX(-50%)}
+.cp-touch .cp-map,.ks-match .ks-hud .ks-map {left:auto; right:var(--edge); top:var(--roof)}
+.cp-touch .cp-map {width:clamp(68px,21dvh,124px); height:clamp(68px,21dvh,124px)}
+.ks-match .ks-map {width:clamp(46px,12dvh,76px)}
+.cp-hud.cp-touch .cp-pause,.ks-match .ks-actions button:last-child {top:var(--roof); left:var(--edge); right:auto}
+.cp-hud.cp-touch .cp-tab,.ks-match .ks-actions .ks-view {top:var(--roof); left:calc(var(--edge) + 52px); right:auto}
+.cp-hud.cp-touch .cp-crouch,.ks-match .ks-actions .ks-study {left:var(--inner); right:auto; bottom:calc(var(--base) + 20px)}
+.cp-hud.cp-touch .cp-jump {right:var(--inner); bottom:calc(var(--base) + 20px)}
+.cp-hud.cp-touch .cp-sights {right:var(--side); bottom:var(--above)}
+.cp-hud.cp-touch .cp-lungs {right:var(--inner); bottom:calc(var(--base) + 74px)}
+.cp-hud.cp-touch .cp-mobile-emp {left:var(--side); bottom:var(--above); color:var(--gold)}
+.cp-touch .cp-feed,.cp-touch .cp-compass,.cp-touch .cp-team,.ks-match .ks-actions .ks-label {display:none}
+.cp-hud.cp-touch .cp-prompts {
+    top:auto; bottom:calc(var(--floor) + 54px)!important; max-width:calc(100% - 2 * var(--inner) - 102px)!important; font-size:13px;
+}
+.cp-touch .cp-prompts .cp-interact {min-height:44px; padding:5px 12px; font-size:15px}
+.ks-match .ks-hud .ks-actions {position:static}
+.ks-match .ks-actions .ks-study {color:var(--gold)}
+.ks-root.ks-match[dir] .ks-hud .ks-score {left:50%; right:auto; transform:translateX(-50%); top:var(--roof); direction:ltr}
+@media(max-width:740px), (max-height:345px) {
+    .cp-hud.cp-touch,.ks-match .ks-hud {--side:max(var(--edge),2.5vw); --base:var(--floor); --pad-size:clamp(80px,14vw,96px)}
+    .bt-meter {display:none}
+    .bt-bar {gap:6px; padding-left:8px; font-size:13px}
+    .bt-wheel {right:calc(var(--side) + 54px)}
+    .cp-hud.cp-touch .cp-prompts {max-width:46vw!important}
+}
+@media(max-width:600px) {
+    .cp-hud.cp-touch .cp-crouch,.ks-match .ks-actions .ks-study,.cp-hud.cp-touch .cp-jump {bottom:calc(var(--base) + 50px)}
+    .cp-hud.cp-touch .cp-lungs {bottom:calc(var(--above) + 52px); right:var(--side)}
+    .cp-hud.cp-touch .cp-prompts {max-width:40vw!important}
+}
+@media(orientation:portrait) {
+    .bt-rotate {display:block; position:absolute; top:25%; width:100%; text-align:center; font-size:13px; text-shadow:0 1px 4px black}
+    .bt-bar {bottom:calc(var(--above) + 60px)}
+    .cp-hud.cp-touch .cp-top,.ks-root.ks-match[dir] .ks-hud .ks-score {left:50%; right:auto; top:calc(var(--roof) + 54px); transform:translateX(-50%); max-width:60vw}
+    .cp-touch .cp-map {width:64px; height:64px}
+    .cp-hud.cp-touch .cp-prompts {top:auto!important; bottom:calc(var(--above) + 112px)!important; max-width:85vw!important}
+    .bt-wheel {right:calc(var(--side) + 54px)}
+    .ks-match .ks-hud .ks-map {width:46px}
+    .bt-caption {max-width:38vw}
+}
+
+/* Keep the learner's choices and return button together on short screens.
+   Long questions and the armory can still scroll within their dialog. */
+@media (orientation:landscape) and (max-height:480px) {
+    .cp-mobile .cp-m-quiz .cp-terminal {width:min(100%,740px); padding:6px 10px; gap:5px}
+    .cp-mobile .cp-bench {padding:3px 6px; margin:0}
+    .cp-mobile .cp-bench .cp-counts > div {display:flex; gap:6px; align-items:center}
+    .cp-mobile .cp-counts :is(b,bdi) {font-size:17px}
+    .cp-mobile .cp-clip,.cp-mobile .cp-stock strong,.cp-mobile .cp-stock span:first-of-type {display:none}
+    .cp-mobile .cp-stock {margin:0; justify-content:center}
+    .cp-mobile .cp-capsules {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
+    .cp-mobile .cp-terminal .cp-cancel {min-height:44px; padding:4px 12px}
+    .ks-root.ks-match .ks-panel {max-height:96dvh; padding:8px 12px; box-sizing:border-box}
+    .ks-match .ks-options,.ks-match .ks-sites {margin:5px 0; gap:6px}
+    .ks-match .ks-options .ks-option,.ks-match .ks-sites .ks-btn {min-height:44px; padding:5px; flex:1 1 42%}
+    .ks-match .ks-panel .ks-feedback {margin:2px 0; min-height:0}
+    .ks-match .ks-panel h2 {margin-bottom:6px; font-size:21px}
+}

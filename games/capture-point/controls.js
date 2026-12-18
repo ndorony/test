@@ -8,6 +8,7 @@
     // Fixed horizontal walk of a held trigger (in units of .006 rad). The climb
     // is always upward. The pattern restarts once the trigger rests for .35 s.
     const pattern = [0,.35,-.3,.55,-.2,.6,.15,-.5,.4,-.65,.1,.5,-.35,.6,-.25];
+    const AIM_DELAY = .22, TAP_RADIUS = 10;
     const RESET = .35, BREATH = 3, RECOVER = 1.2;
 
     class CaptureControls {
@@ -41,6 +42,10 @@
                 this.wheelAt = now;
                 vm.cycleWeapon();
             }, {passive:true});
+            listen(window, 'resize', () => { if (vm.touch) this.reset(); });
+            listen(document, 'fullscreenchange', () => {
+                if (this.screenRoot && document.fullscreenElement !== this.screenRoot) this.leaveScreen();
+            });
             listen(window, 'blur', () => this.reset());
             listen(document, 'visibilitychange', () => { if (document.hidden) this.reset(); });
             listen(window, 'pointermove', e => {
@@ -54,9 +59,24 @@
             listen(document, 'mouseleave', () => { this.hover = null; });
             // Aim down sights while the secondary mouse button is held.
             listen(window, 'mousedown', e => {
-                if (e.button === 2 && this.playing && (this.locked || e.target === this.canvas)) this.ads = true;
+                if (!this.playing || (!this.locked && e.target !== this.canvas)) return;
+                if (e.button === 2) this.ads = true;
+                // Mouse buttons share a pointer. Pressing left while right is
+                // held sends mousedown without a second pointerdown.
+                if (e.button === 0 && (e.buttons & 2) && !this.vm.inShelter) {
+                    this.mouseTrigger=true;
+                    this.tap=.08;
+                }
             });
-            listen(window, 'mouseup', e => { if (e.button === 2) this.ads = false; });
+            listen(window, 'mouseup', e => {
+                if (e.button === 2) this.ads=false;
+                if (e.button === 0) {
+                    this.mouseTrigger=false;
+                    for (const [id,p] of this.pointers) {
+                        if (!p.touch && p.kind==='look') this.release(id,true);
+                    }
+                }
+            });
             listen(window, 'pointerup', e => this.release(e.pointerId, true));
             for (const name of ['pointercancel','lostpointercapture']) {
                 listen(window, name, e => this.release(e.pointerId, false));
@@ -70,6 +90,33 @@
                 if (!this.locked) this.wantLock = false;
                 else if (!this.wantLock || !this.playing) document.exitPointerLock();
             });
+        }
+
+        // Called synchronously from Start. CSS still fills the viewport on
+        // browsers that reject fullscreen or don't support orientation locking.
+        async enterScreen() {
+            if (!this.vm.touch || this.dead || this.screenRoot) return;
+            const el = this.canvas.parentElement;
+            if (!el || !el.requestFullscreen || document.fullscreenElement) return;
+            this.screenRoot = el;
+            try {
+                await el.requestFullscreen();
+                if (document.fullscreenElement !== el) return;
+                if (this.screenRoot !== el || this.dead) {
+                    await document.exitFullscreen();
+                    return;
+                }
+                await window.screen.orientation?.lock?.('landscape');
+            } catch (_) {
+                if (document.fullscreenElement !== el) this.screenRoot = null;
+            }
+        }
+        leaveScreen() {
+            const el = this.screenRoot;
+            if (!el) return;
+            this.screenRoot = null;
+            try { window.screen.orientation?.unlock?.(); } catch (_) {}
+            if (document.fullscreenElement === el) document.exitFullscreen().catch(() => {});
         }
 
         get playing() { return !this.dead && this.vm.mode === 'play' && !document.hidden; }
@@ -185,17 +232,22 @@
             e.preventDefault();
             const touch = e.pointerType !== 'mouse';
             if (touch) this.vm.touch = true;
-            // The first mouse click on the view captures the mouse instead of firing.
-            if (kind === 'look' && !touch && !this.locked && !this.lockFailed && !this.vm.finger && this.canvas.requestPointerLock) {
-                e.preventDefault();
-                this.lock();
-                return;
-            }
+            // Pointer lock releases pointer capture. Keep the trigger on the window
+            // from the first press so acquiring lock cannot interrupt a held draw.
+            if (kind === 'look' && !touch && !this.locked && !this.lockFailed && !this.vm.finger) this.lock();
             const el = e.currentTarget;
             const p = {kind, el, touch, blocked:!!this.vm.inShelter, x:e.clientX, y:e.clientY, drag:0};
+            if (kind === 'look') {
+                p.originX=p.x; p.originY=p.y;
+                p.elapsed=0; p.aiming=false;
+            }
             this.pointers.set(e.pointerId, p);
-            if (!this.locked && el.setPointerCapture) {
+            if (!this.locked && (touch || !this.wantLock) && el.setPointerCapture) {
                 try { el.setPointerCapture(e.pointerId); } catch (_) { /* window handles release */ }
+            }
+            if (kind === 'fire' && touch) {
+                p.radius = Math.max(1, el.getBoundingClientRect().width * .27);
+                p.dx = p.dy = 0;
             }
             if (kind === 'stick') {
                 p.rect = el.getBoundingClientRect();
@@ -215,17 +267,26 @@
                 this.forward = -y/scale;
                 p.el.style.setProperty('--cp-stick-x', this.right*radius+'px');
                 p.el.style.setProperty('--cp-stick-y', -this.forward*radius+'px');
+            } else if (p.kind === 'fire' && p.touch) {
+                // Relative to first contact, so a slightly off-centre tap stays on target.
+                const x = e.clientX-p.x, y = e.clientY-p.y;
+                const scale = Math.max(p.radius, Math.hypot(x,y));
+                p.dx = x/scale;
+                p.dy = y/scale;
+                p.el.style.setProperty('--cp-stick-x', p.dx*p.radius+'px');
+                p.el.style.setProperty('--cp-stick-y', p.dy*p.radius+'px');
             } else if (p.kind === 'look' && !this.locked) {
                 const dx = e.clientX-p.x, dy = e.clientY-p.y;
                 p.x = e.clientX;
                 p.y = e.clientY;
-                p.drag += Math.hypot(dx,dy);
+                // Small finger jitter should not turn a hold into a swipe.
+                p.drag = Math.max(p.drag,Math.hypot(e.clientX-p.originX,e.clientY-p.originY));
                 this.turn(dx,dy,p.touch ? 2.6/Math.max(320,this.canvas.clientHeight) : .004);
             }
         }
 
         turn(dx,dy,scale) {
-            if (this.ads) scale *= .4;
+            if (this.ads || this.vm.ads) scale *= .4;
             this.yaw = (this.yaw + dx*scale) % (2*Math.PI);
             this.pitch = clamp(this.pitch - dy*scale, 1);
         }
@@ -235,11 +296,11 @@
             if (!p) return;
             this.pointers.delete(id);
             if (p.kind === 'nade') this.vm.throwRelease(p.nade, !ended);
-            else if (p.kind === 'stick') {
-                this.right = this.forward = 0;
+            else if (p.kind === 'stick' || (p.kind === 'fire' && p.touch)) {
+                if (p.kind === 'stick') this.right = this.forward = 0;
                 p.el.style.removeProperty('--cp-stick-x');
                 p.el.style.removeProperty('--cp-stick-y');
-            } else if (ended && !p.blocked && !this.vm.inShelter && p.kind === 'look' && p.touch && p.drag < 10 && this.playing) {
+            } else if (ended && !p.blocked && !this.vm.inShelter && p.kind === 'look' && p.touch && (p.aiming || p.drag < TAP_RADIUS) && this.playing) {
                 this.tap = .08;
             }
             if (p.el.hasPointerCapture && p.el.hasPointerCapture(id)) p.el.releasePointerCapture(id);
@@ -273,7 +334,22 @@
             if (steer) this.turn(steer.x, steer.y, dt*1.65);
             const shift = k.has('ShiftLeft') || k.has('ShiftRight');
             let lungs = false;
-            for (const p of this.pointers.values()) if (p.kind === 'breath') lungs = true;
+            for (const p of this.pointers.values()) {
+                // Only a stationary start engages sights. After that the same
+                // finger may steer while a separate pointer keeps walking.
+                if (p.kind === 'look' && p.touch && !p.blocked && !this.vm.inShelter) {
+                    p.elapsed+=dt;
+                    if (p.elapsed>=AIM_DELAY && p.drag<TAP_RADIUS) p.aiming=true;
+                    if (p.aiming) c.aimHeld=true;
+                }
+                if (p.kind === 'breath') lungs = true;
+                if (p.kind !== 'fire' || !p.touch) continue;
+                const distance = Math.hypot(p.dx,p.dy);
+                if (distance > .14) {
+                    const speed = ((distance-.14)/.86)**2;
+                    this.turn(p.dx, p.dy*.72, 2.8*dt*speed/distance);
+                }
+            }
             // The previous frame's effective sights (no sights while reloading or sprinting).
             const aiming = !!this.vm.ads;
             this.breathe(dt, aiming && (shift || lungs));
@@ -283,22 +359,24 @@
             c.pitch = view.pitch;
             c.forward = clamp(this.forward + k.has('KeyW') - k.has('KeyS'));
             c.right = clamp(this.right + k.has('KeyD') - k.has('KeyA'));
-            c.sprint = (shift && !this.ads) || Math.hypot(this.forward,this.right) > .92;
             c.crouch = !!this.crouch;
             c.jump = this.jumpT > 0;
             this.jumpT = Math.max(0, (this.jumpT || 0)-dt);
-            c.fire = this.tap > 0 || k.has('KeyJ');
+            c.fire = this.mouseTrigger || this.tap > 0 || k.has('KeyJ');
             for (const p of this.pointers.values()) {
                 if (!p.blocked && (p.kind === 'fire' || (p.kind === 'look' && !p.touch))) c.fire = true;
             }
             // Do not carry a held trigger or queued gesture through the doorway.
             if (this.vm.inShelter) {
                 this.keys.delete('KeyJ');
+                this.mouseTrigger=false;
                 this.tap=0;
                 this.aim=null;
                 for (const p of this.pointers.values()) p.blocked=true;
                 c.fire=false;
             }
+            // Shooting replaces sprint with a walk. Preserve both movement axes.
+            c.sprint = !c.fire && !c.aimHeld && !this.ads && (shift || Math.hypot(this.forward,this.right) > .92);
             if (this.aim) Object.assign(c, this.aim);
             this.tap = Math.max(0, this.tap-dt);
             if (!this.tap) this.aim = null;
@@ -386,6 +464,17 @@
             return x || y ? {x, y} : null;
         }
 
+        // Capture Point only. Give a tap enough time for the rifle to seat in
+        // the sights without extending the trigger or changing manual aim.
+        rifleSights(input, dt, ready) {
+            if (!ready) this.sightHold=0;
+            else if (input.fire) this.sightHold=.28;
+            else this.sightHold=Math.max(0,this.sightHold-dt);
+            input.ads=ready && (this.ads || !!input.aimHeld || this.sightHold>0);
+            if (input.ads) input.sprint=false;
+            return input.ads;
+        }
+
         // Touch sights toggle. Mouse sights follow the held button.
         toggleAds() { if (this.playing) this.ads = !this.ads; }
         takeReload() {
@@ -396,7 +485,8 @@
 
         reset() {
             this.wantLock = false;
-            this.ads = this.reload = false;
+            this.mouseTrigger = this.ads = this.reload = false;
+            this.sightHold = 0;
             if (this.locked) document.exitPointerLock();
             for (const id of this.pointers.keys()) this.release(id, false);
             this.keys.clear();
@@ -410,6 +500,7 @@
 
         dispose() {
             this.dead = true;
+            this.leaveScreen();
             this.reset();
             for (const remove of this.unbind.splice(0)) remove();
         }

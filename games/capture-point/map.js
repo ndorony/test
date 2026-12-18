@@ -571,6 +571,6 @@ var CaptureMap = (function () {
         return {zones, grounds};
     }
     const maps = layouts.map(({id, he, en, hint, hintEn}) => ({id, he, en, hint, hintEn}));
-    return Object.assign(select('harbor'), {select, maps});
+    return Object.assign(select('harbor'), {select, maps, build});
 }());
 if (typeof module !== 'undefined' && module.exports) module.exports = CaptureMap;

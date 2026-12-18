@@ -216,7 +216,7 @@ check('news clear is shared across games', JSON.stringify(run(`getLocalStorage('
 console.log('--- 6. the hebrew-letters group ("otiot") ---');
 check('DATA.hebrewAlphabet has all 27 letters', run(`DATA.hebrewAlphabet.length`) === 27, run(`DATA.hebrewAlphabet.length`));
 const otiotGames = run(`SHARED_GROUPS.otiot.games.length`);
-check('otiot lists 13 games', otiotGames === 13, otiotGames);
+check('otiot lists 14 games', otiotGames === 14, otiotGames);
 check('Capture Point appears once in each shared menu and keeps the group progress key', run(`
     (() => {
       const links = new Set();
@@ -227,7 +227,7 @@ check('Capture Point appears once in each shared menu and keeps the group progre
         return menu.items.every(item => !item.items || visit(item));
       }
       return visit(apps) && Object.entries(SHARED_GROUPS).every(([key, group]) => {
-        const id = getSharedGroupAppId(key, group.games.length - 1);
+        const id = getSharedGroupAppId(key, group.games.findIndex(game => game.appType === 'capture_point'));
         const app = resolveSharedGroupApp(id);
         return group.games.filter(game => game.appType === 'capture_point').length === 1
             && app.appType === 'capture_point' && app.listName === group.listName

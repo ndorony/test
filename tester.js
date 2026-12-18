@@ -10279,6 +10279,9 @@ if (CrystalArenaComponent) {
     routes.push({path: '/play/crystal_arena/:currentAppId', component: CrystalArenaComponent, props: true});
 }
 
+if (typeof createKingdomSiegeComponent === 'function') {
+    routes.push({path: '/play/kingdom_siege/:currentAppId', component: createKingdomSiegeComponent(BaseGameComponent), props: true});
+}
 if (CapturePointComponent) {
     routes.push({path: '/play/capture_point/:currentAppId', component: CapturePointComponent, props: true});
 }

@@ -773,3 +773,16 @@
 .cp-arena select {display:block; min-width:0; min-height:44px; padding:0 10px; color:white; background:#121e28; border:1px solid var(--cp-hi); border-radius:8px; font:inherit; cursor:pointer}
 .cp-arena select:focus-visible {outline:3px solid var(--cp-hi); outline-offset:2px}
 .cp-arena small {grid-column:1/-1; font-weight:500; color:#e2e6e9}
+
+.cp-launch .cp-test-stock {
+    display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; padding:6px 12px;
+    background:#121b20e6; border-inline-start:3px solid var(--cp-hi); color:#fff;
+}
+.cp-test-stock label {display:flex; align-items:center; gap:7px; font-weight:700; font-size:14px; min-height:40px; cursor:pointer}
+.cp-test-stock small {color:#d0d4cc; flex:1 0 55%}
+.cp-launch .cp-test-stock input[type=checkbox] {
+    position:static; opacity:1; pointer-events:auto; appearance:auto; margin:0; cursor:pointer;
+    accent-color:var(--cp-hi); width:20px; height:20px;
+}
+.cp-test-stock select {font:inherit; padding:5px; background:#212c33; color:white; border:1px solid #87959e; min-height:36px}
+.cp-test-stock :focus-visible {outline:2px solid var(--cp-hi); outline-offset:2px}

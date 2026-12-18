@@ -67,8 +67,8 @@ var CaptureHud = (function () {
             </label>
         </details>
         <p v-if="fingerError" role="status">{{tr('המצלמה לא זמינה. אפשר לשחק במגע או בעכבר.','Camera unavailable. Touch and mouse still work.')}}</p>
-        <p class="cp-how"><b>{{levelNames[s.difficulty]}}</b> · {{modeInfo[s.mode || matchType || 'domination'].rules}} {{tr('אין תחמושת חינם: כל תשובה נכונה במחסה טוענת '+studyReward+' כדורים. תחנה שכבשתם הופכת למחסה קדמי.','No free ammo: every correct answer in a shelter loads '+studyReward+' rounds. A station you hold becomes a forward shelter.')}}</p>
-        <p class="cp-how">{{touch ? tr('ג׳ויסטיק לתנועה, החלקה על המסך לכיוון, כפתור ירי. כוונת, טעינה, כריעה וקפיצה ליד הירי; כריעה בריצה היא גלישה.','Stick to move, swipe to aim, hold fire. Sights, reload, crouch and jump sit beside fire; crouch while sprinting to slide.') :
+        <p class="cp-how"><b>{{levelNames[s.difficulty]}}</b> · {{modeInfo[s.mode || matchType || 'domination'].rules}} {{(mode==='entry' ? fullStock && !teamOn : s.testStock) ? tr('מצב בדיקה · מלאי מלא בתחילת הקרב','Test mode · Full stock at deployment') : tr('אין תחמושת חינם: כל תשובה נכונה במחסה טוענת '+studyReward+' כדורים. תחנה שכבשתם הופכת למחסה קדמי.','No free ammo: every correct answer in a shelter loads '+studyReward+' rounds. A station you hold becomes a forward shelter.')}}</p>
+        <p class="cp-how">{{touch ? tr('ג׳ויסטיק לתנועה. החזיקו על המסך כדי להיכנס לכוונות ושחררו לירי. כפתור הירי מאפשר ירי רצוף. כוונת, טעינה, כריעה וקפיצה ליד הירי; כריעה בריצה היא גלישה.','Move with the stick. Hold the view to aim, release to shoot. Hold the fire button for continuous fire. Sights, reload, crouch and jump sit beside fire; crouch while sprinting to slide.') :
             tr('תנועה WASD · ריצה Shift · קפיצה/טיפוס Space · כריעה C או Ctrl (בריצה: גלישה) · ירי בלחיצה (J במקלדת) · כוונת בלחצן ימני או Z · טעינה R · לימוד במחסה E · EMP רצף F · סימון B · לוח תוצאות Tab · עצירה Esc','WASD move · Shift sprint · Space jump/vault · C or Ctrl crouch (sprinting: slide) · Click fire (J on keyboard) · Right-click or Z sights · R reload · E study in a shelter · F streak EMP · B ping · Tab scoreboard · Esc pause')}}</p>
         <p class="cp-how">{{tr('ציוד: 6 תשובות נכונות ברצף ממלאות מטען ציוד (טעות מאפסת את הרצף, לא את המטענים). את הציוד בוחרים במסוף הלימוד. נשק מיוחד דורש גם 25 תשובות נכונות בקרב וכיבוש או 3 נטרולים מאז החזרה לקרב.','Equipment: 6 correct answers in a row fill an equipment charge (a wrong answer resets the run, not your charges). Pick gear at the study terminal. Special weapons also need 25 correct answers this match and a capture or 3 shutdowns since your last redeploy.')}}
             <template v-if="!touch">{{tr(' החזיקו G לרימון (מתבשל בהחזקה) · החזיקו T להבזק EMP · X פריסה · 1/2, Q או גלגלת להחלפת נשק.',' Hold G for a grenade (cooks while held) · hold T for an EMP flash · X deploy · 1/2, Q or the wheel swap weapons.')}}</template>
@@ -106,7 +106,8 @@ var CaptureHud = (function () {
             <div class="cp-launch" :class="{'cp-teamon':teamOn}" v-if="!cpPage">
                 <div class="cp-kicker"><span class="cp-rec" aria-hidden="true"></span>{{en ? arena.en : arena.he}}</div>
                 <h1><small>{{tr('מבצע','OPERATION')}}</small>{{tr('כיבוש','CAPTURE POINT')}}</h1>
-                <p class="cp-intel"><b>{{tr('תדריך','BRIEF')}}</b>{{tr('יחידת הברזל השתלטה על מתקן המחקר הנטוש. אתם וצוות הרובוטים הכחולים מתחילים בבונקר בלי תחמושת. למדו במחסה, צאו לקרב, וכבשו את התחנות.','The Iron Unit has taken the abandoned research facility. You and the blue training robots start in the bunker with no ammo. Study in the shelter, deploy, and take the stations.')}}</p>
+                <p v-if="fullStock && !teamOn" class="cp-intel">{{tr('מלאי בדיקה מוכן. צאו מהבונקר כדי לירות ולהפעיל ציוד. הקרב לא ייספר בדירוג.', 'Test loadout ready. Leave the bunker to fire and deploy gear. This match is unranked.')}}</p>
+                <p v-else class="cp-intel"><b>{{tr('תדריך','BRIEF')}}</b>{{tr('יחידת הברזל השתלטה על מתקן המחקר הנטוש. אתם וצוות הרובוטים הכחולים מתחילים בבונקר בלי תחמושת. למדו במחסה, צאו לקרב, וכבשו את התחנות.','The Iron Unit has taken the abandoned research facility. You and the blue training robots start in the bunker with no ammo. Study in the shelter, deploy, and take the stations.')}}</p>
                 <div class="cp-rank" v-if="profile.xp" dir="auto"><i class="material-icons">military_tech</i>{{tr('דרגה','Rank')}} <bdi>{{rank.level}}</bdi> · <bdi dir="ltr">{{profile.xp}} XP</bdi> · {{tr('ניצחונות','Wins')}} <bdi>{{profile.wins||0}}</bdi></div>
                 <div class="cp-classes" role="radiogroup" :aria-label="tr('בחירת ערכה','Choose a loadout')">
                     <button v-for="(k,i) in kitInfo" :key="k.key" class="cp-class" role="radio" :aria-checked="kit===i" @click="kit=i">
@@ -169,6 +170,22 @@ var CaptureHud = (function () {
                         <button class="cp-retry" @click="retryLobby">{{tr('לנסות שוב','Try again')}}</button>
                     </div>
                     <p v-else-if="net && netStatus!=='connected'" class="cp-netwait" role="status"><i class="material-icons" aria-hidden="true">sync</i>{{tr('מתחברים לחדר…','Joining the room…')}}</p>
+                </div>
+                <div v-if="localTest && !teamOn" class="cp-test-stock">
+                    <label><input type="checkbox" v-model="fullStock">{{tr('מצב בדיקה','Test mode')}}</label>
+                    <template v-if="fullStock">
+                        <small>{{tr('1,000 כדורים · שריון וציוד מלאים','1,000 rounds · Full armor and gear')}}</small>
+                        <label>{{tr('נשק מיוחד','Special weapon')}}
+                            <select v-model="testHeavy">
+                                <option v-for="k in ['storm','launcher']" :key="k" :value="k">{{gearInfo[k].name}}</option>
+                            </select>
+                        </label>
+                        <label>{{tr('תמיכה','Support')}}
+                            <select v-model="testSupport">
+                                <option v-for="k in ['shield','sentry','drone']" :key="k" :value="k">{{gearInfo[k].name}}</option>
+                            </select>
+                        </label>
+                    </template>
                 </div>
                 <div class="cp-row">
                     <button class="cp-main cp-solo" @click="start" :disabled="!!net || (teamOn && (!rooms || !roomsOpen))"><i class="material-icons">{{teamOn?'add':'play_arrow'}}</i>{{teamOn?tr('פתיחת חדר חדש','Open a new room'):tr('התחלת קרב','Start match')}}</button>
@@ -275,7 +292,7 @@ var CaptureHud = (function () {
                     <bdi :class="'cp-'+f.a">{{f.who}}</bdi><i class="material-icons">{{f.icon}}</i><bdi :class="'cp-'+f.b">{{f.what}}</bdi>
                 </li>
             </ol>
-            <div class="cp-vitals cp-glass" dir="ltr">
+            <div v-if="!touch" class="cp-vitals cp-glass" dir="ltr">
                 <span class="cp-hp"><i class="material-icons">favorite</i><b>{{Math.ceil(Math.max(0,me.hp))}}</b></span>
                 <div class="cp-bar"><span :style="{width:Math.max(0,me.hp)+'%'}"></span></div>
                 <div class="cp-plates" :title="tr('שריון','Armor')"><i v-for="n in 5" :key="n" :class="{'cp-on':me.armor>=n*10}"></i></div>
@@ -285,7 +302,7 @@ var CaptureHud = (function () {
                     <small dir="auto">{{tr('רצף','Streak')}} <bdi>{{me.streak}}</bdi></small>
                 </div>
             </div>
-            <div class="cp-gear" dir="ltr" role="group" :aria-label="tr('ציוד','Equipment')">
+            <div v-if="!touch" class="cp-gear" dir="ltr" role="group" :aria-label="tr('ציוד','Equipment')">
                 <span class="cp-gcharge" :class="{'cp-burst':chargeFx>.05}" :title="tr('מטעני ציוד','Equipment charges')"><i v-for="n in gearMax" :key="n" :class="{'cp-on':me.charges>=n}"></i></span>
                 <button v-for="g in gearSlots" :key="g.slot" class="cp-gslot" :class="['cp-g-'+g.slot,{'cp-have':g.have,'cp-arming':g.arm>0,'cp-active':g.active}]"
                     :style="{'--arm':g.arm}" :aria-label="g.label" :title="g.label"
@@ -293,7 +310,7 @@ var CaptureHud = (function () {
                     <i class="material-icons" aria-hidden="true">{{g.icon}}</i><b v-if="g.count" aria-hidden="true">{{g.count}}</b><kbd v-if="!touch">{{g.key}}</kbd>
                 </button>
             </div>
-            <div class="cp-ammo cp-glass" dir="ltr" :class="{'cp-low':ammoState && !me.weapon,'cp-heavy':me.weapon && me.heavy}">
+            <div v-if="!touch" class="cp-ammo cp-glass" dir="ltr" :class="{'cp-low':ammoState && !me.weapon,'cp-heavy':me.weapon && me.heavy}">
                 <template v-if="me.weapon && me.heavy">
                 <small>{{gearInfo[me.heavy].name}}</small>
                 <div><b>{{me.heavyAmmo}}</b><span>{{tr('נשק מיוחד','special')}}</span></div>
@@ -312,20 +329,22 @@ var CaptureHud = (function () {
             <div class="cp-prompts">
                 <strong class="cp-glass cp-down" v-if="me.recovery>0">{{downBy ? tr('נוטרלתם על ידי ','Shut down by ')+downBy+' · ' : ''}}{{tr('חוזרים לקרב בעוד','Redeploying in')}} <bdi>{{Math.ceil(me.recovery)}}</bdi></strong>
                 <button v-else-if="nearby==='study'" class="cp-interact cp-main" @click="ask('study')">
-                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">menu_book</i>{{tr('לימוד במחסה · '+studyReward+' כדורים לכל תשובה נכונה','Study in the shelter · '+studyReward+' rounds per correct answer')}}
+                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">menu_book</i>{{touch ? tr('לימוד · '+studyReward+' כדורים','Study · +'+studyReward) : tr('לימוד במחסה · '+studyReward+' כדורים לכל תשובה נכונה','Study in the shelter · '+studyReward+' rounds per correct answer')}}
                 </button>
                 <button v-else-if="nearby==='armory'" class="cp-interact cp-main" @click="ask('armory')">
-                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">inventory_2</i>{{tr('נשקייה · בחירת ציוד במטענים','Armory · spend your charges')}}
+                    <kbd v-if="!touch">E</kbd><i class="material-icons" aria-hidden="true">inventory_2</i>{{touch ? tr('נשקייה','Armory') : tr('נשקייה · בחירת ציוד במטענים','Armory · spend your charges')}}
                 </button>
                 <span v-else-if="inShelter" class="cp-glass">{{tr('במחסה · לא יורים מכאן. צאו מהפתח כדי להילחם','In shelter · no firing from here. Step out to fight')}}</span>
                 <span v-else-if="ammoState==='out'" class="cp-glass cp-warn"><i class="material-icons" aria-hidden="true">menu_book</i>{{tr('אין תחמושת · חזרו למחסה וענו על שאלות','Out of ammo · get to a shelter and answer questions')}}</span>
-                <span v-else-if="s.time<12" class="cp-glass">{{touch?tr('גררו לתנועה ולכיוון · לחצו לירי','Drag to move and aim · Tap to fire'):tr('לחצו על המסך כדי לנעול את העכבר · WASD תנועה · Space קפיצה · C כריעה','Click the view to lock the mouse · WASD move · Space jump · C crouch')}}</span>
+                <span v-else-if="!touch && s.time<12" class="cp-glass">{{tr('לחיצה או J לכיוון וירי · WASD לתנועה גם בירי · Space קפיצה · C כריעה','Click or J to aim and fire · WASD to move while firing · Space jump · C crouch')}}</span>
             </div>
             <div class="cp-scoreboard cp-glass" v-if="board">${board}</div>
-            <button v-if="touch" class="cp-stick" :aria-label="tr('תנועה','Move')" @pointerdown="stickDown"><span></span></button>
-            <button v-if="touch" class="cp-fire" :disabled="inShelter" @pointerdown="fireDown" :aria-label="tr('ירי','Fire')"><i class="material-icons">gps_fixed</i></button>
+            <battle-touch v-if="touch" :en="en" :hp="Math.ceil(Math.max(0,me.hp))" :armor="me.armor"
+                :ammo="me.weapon ? me.heavyAmmo : me.mag+' / '+me.reserve" :reload="reloadT"
+                :items="gearSlots" :selected="activeSlot" :blocked="inShelter || me.recovery>0"
+                @move="stickDown" @fire="fireDown" @reload="reloadWeapon" @quick="useQuickSlot" @choose="quickSlot=$event"></battle-touch>
+            <button v-if="touch && me.charge && !inShelter" class="cp-mobile-emp" @click="pulse" aria-label="EMP"><i class="material-icons">blur_on</i></button>
             <button v-if="touch" class="cp-sights" @click="toggleAds" :aria-pressed="ads" :aria-label="tr('כוונת','Sights')"><i class="material-icons">center_focus_strong</i></button>
-            <button v-if="touch" class="cp-reload" @click="reloadWeapon" :aria-label="tr('טעינה','Reload')"><i class="material-icons">autorenew</i></button>
             <button v-if="touch" class="cp-crouch" @click="toggleCrouch" :aria-pressed="crouch" :aria-label="tr('כריעה','Crouch')"><i class="material-icons">keyboard_double_arrow_down</i></button>
             <button v-if="touch" class="cp-jump" @click="jump" :aria-label="tr('קפיצה','Jump')"><i class="material-icons">keyboard_double_arrow_up</i></button>
             <button v-if="touch" class="cp-tab" @click="board=!board" :aria-pressed="board" :aria-label="tr('לוח תוצאות','Scoreboard')"><i class="material-icons">leaderboard</i></button>
@@ -407,7 +426,8 @@ var CaptureHud = (function () {
                 <div class="cp-medals" v-if="results.medals.length">
                     <span v-for="m in results.medals" :key="m.k"><i class="material-icons">{{m.icon}}</i>{{m.label}}</span>
                 </div>
-                <div class="cp-xp"><span>{{tr('דרגה','Rank')}} <bdi>{{rank.level}}</bdi></span><b><i :style="{width:rank.progress*100+'%'}"></i></b><span dir="ltr">+{{results.xp}} XP</span></div>
+                <div v-if="s.testStock" class="cp-xp">{{tr('מצב בדיקה · הדירוג נשאר ללא שינוי','Test mode · Rank unchanged')}}</div>
+                <div v-else class="cp-xp"><span>{{tr('דרגה','Rank')}} <bdi>{{rank.level}}</bdi></span><b><i :style="{width:rank.progress*100+'%'}"></i></b><span dir="ltr">+{{results.xp}} XP</span></div>
                 ${board}
                 <div class="cp-row">
                     <button v-if="!net" class="cp-main cp-again" @click="playAgain"><i class="material-icons">replay</i>{{tr('קרב נוסף','Play again')}}</button>
@@ -421,7 +441,7 @@ var CaptureHud = (function () {
         palette, contrast, sides,
         data: function () { return {cpPage:'', rifles:rifles}; },
         template: `
-            <div class="cp-game" :dir="en?'ltr':'rtl'" :lang="en?'en':'he'" :style="cpPalette">
+            <div class="cp-game" :class="{'cp-mobile':touch}" :dir="en?'ltr':'rtl'" :lang="en?'en':'he'" :style="cpPalette">
                 <canvas ref="scene" class="cp-scene" tabindex="-1" @pointerdown="lookDown" @contextmenu.prevent></canvas>
                 ${entry}
                 ${hud}
@@ -690,6 +710,7 @@ var CaptureHud = (function () {
                 return {level, progress:(xp-from)/Math.max(1,to-from)};
             },
             introLine: function () {
+                if (this.s.testStock) return this.tr('מצב בדיקה · צאו מהבונקר כדי לירות. הציוד מוכן לשימוש.','Test mode · Leave the bunker to fire. Your equipment is ready.');
                 const lines = this.tr(['הבונקר שלכם בדרום. תחנה A ברציף, B ברחבת מגדל התקשורת, C בחצר הכורים.',
                     'יחידת הברזל יוצאת מההאנגר בצפון. רובוטים לא נכנסים למחסה, אבל גם אתם לא יורים ממנו.',
                     'התחילו בלימוד: E בתוך הבונקר טוען '+this.studyReward+' כדורים לכל תשובה נכונה.'],

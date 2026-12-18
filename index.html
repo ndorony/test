@@ -30,6 +30,8 @@
     <link rel="stylesheet" href="./games/crystal-arena.css">
     <link rel="stylesheet" href="./games/strike-ops.css">
     <link rel="stylesheet" href="./games/capture-point.css">
+    <link rel="stylesheet" href="./games/kingdom-siege.css">
+    <link rel="stylesheet" href="./games/capture-point/touch-hud.css">
     <link rel="stylesheet" href="./games/finger-aim.css">
 
     <style>
@@ -1411,10 +1413,33 @@
 <script src="./games/capture-point/viewmodel.js"></script>
 <script src="./games/capture-point/renderer.js"></script>
 <script src="./games/capture-point/controls.js"></script>
+<script src="./games/capture-point/touch-hud.js"></script>
 <script src="./games/capture-point/audio.js"></script>
 <script src="./games/capture-point/hud.js"></script>
 <script src="./games/capture-point/minimap.js"></script>
 <script src="./games/capture-point.js"></script>
+<script src="./games/kingdom-world.js"></script>
+<script src="./games/kingdom-landscape.js"></script>
+<!-- KingdomModels loads these local templates on game entry only. -->
+<script type="application/json" id="kingdom-assets">
+{
+  "medieval-house": "./assets/kingdom/medieval-house.glb",
+  "medieval-knight-armor": "./assets/kingdom/medieval-knight-armor.glb",
+  "english-stone-cottage": "./assets/kingdom/english-stone-cottage.glb",
+  "medieval-wooden-cart": "./assets/kingdom/medieval-wooden-cart.glb",
+  "oak-storage-barrel": "./assets/kingdom/oak-storage-barrel.glb",
+  "medieval-stone-well": "./assets/kingdom/medieval-stone-well.glb",
+  "castle-ruins": "./assets/kingdom/castle-ruins.glb",
+  "medieval-trebuchet": "./assets/kingdom/medieval-trebuchet.glb"
+}
+</script>
+<script src="./games/kingdom-models.js"></script>
+<script src="./games/kingdom-architecture.js"></script>
+<script src="./games/kingdom-knights.js"></script>
+<script src="./games/kingdom-gauntlet.js"></script>
+<script src="./games/kingdom-magic.js"></script>
+<script src="./games/kingdom-view.js"></script>
+<script src="./games/kingdom-siege.js"></script>
 <script src="./tester.js?v=23"></script>
 
 <script src="./vendor/tesseract-2.1.0.min.js"></script>

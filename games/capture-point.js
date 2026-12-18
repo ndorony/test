@@ -10,6 +10,8 @@ function createCapturePointComponent(BaseGameComponent) {
     const AMMO = CaptureSim.ammo, GEAR = CaptureSim.gear;
     const COOK = GEAR.nades.grenade.fuse-.45;
     const INTRO = 6.6;
+    const enableTestStock = false;
+    const localTest = enableTestStock && typeof location !== 'undefined' && ['localhost','127.0.0.1','[::1]',''].includes(location.hostname);
     const playerWorld = (name, kit, seed, mode, difficulty, mapId) => {
         const sim = CaptureSim.forMap(mapId);
         const world = sim.create({seed, mode, difficulty});
@@ -49,7 +51,8 @@ function createCapturePointComponent(BaseGameComponent) {
             const difficulty = CaptureSim.difficultyKey(prefs.difficulty);
             const profile = getLocalStorage('captureProfile', {}) || {};
             return {
-                ...CaptureHud.data(),
+                ...CaptureHud.data(), quickSlot:0,
+                localTest, fullStock:localTest, testHeavy:'storm', testSupport:'shield',
                 mapId, maps:CaptureMap.maps, mode:'entry', en:prefs.en === true, kit:Number.isInteger(prefs.kit) && prefs.kit >= 0 && prefs.kit < 3 ? prefs.kit : 0,
                 quality:prefs.quality || 'auto', volume:typeof prefs.volume === 'number' ? prefs.volume : .5, calm:prefs.calm === true,
                 sensitivity:typeof prefs.sensitivity === 'number' ? prefs.sensitivity : 1,
@@ -78,6 +81,10 @@ function createCapturePointComponent(BaseGameComponent) {
         },
         computed:{
             ...CaptureHud.computed,
+            activeSlot() {
+                const slots = this.gearSlots;
+                return slots[this.quickSlot].have ? this.quickSlot : Math.max(0, slots.findIndex(g => g.have));
+            },
             sim() { return CaptureSim.forMap(this.s.mapId); },
             arena() { return this.sim.map.spec; },
             me() { return this.s.players[this.pid]; },
@@ -119,6 +126,7 @@ function createCapturePointComponent(BaseGameComponent) {
                 }, 700);
             },
             mode(now, before) {
+                if (now === 'entry') this._controls.leaveScreen();
                 if (now === 'entry' || before === 'entry') this.watchLobby();
                 // Car models that arrived mid-match go in at the next entry screen.
                 if (now === 'entry' && this._modelsStale) { this._modelsStale = false; this.buildRenderer(); }
@@ -170,6 +178,14 @@ function createCapturePointComponent(BaseGameComponent) {
         },
         methods:{
             ...CaptureHud.methods,
+            useQuickSlot() {
+                const item = this.gearSlots[this.activeSlot];
+                if (item.nade) {
+                    if (this.aimNade) return;
+                    this.throwStart(item.nade);
+                    this.throwRelease(item.nade);
+                } else item.act();
+            },
             create() {
                 // BaseGameComponent calls create on entry. Wait for a study request.
                 this._lastEvent = 0;
@@ -434,6 +450,8 @@ function createCapturePointComponent(BaseGameComponent) {
             },
             solo() {
                 if (this.mode !== 'entry' && this.mode !== 'over') return;
+                this._controls.enterScreen();
+                this.quickSlot = 0;
                 this._audio.unlock();
                 this.rearm();
                 this.results = null;
@@ -441,6 +459,16 @@ function createCapturePointComponent(BaseGameComponent) {
                 this._seed = ((this._seed || 7919)*48271) % 2147483647;
                 this.closeRoom();
                 this._world = playerWorld(this.en ? 'You' : 'אתם', this.kit, this._seed, this.matchType, this.difficulty, this.mapId);
+                // Only seed a newly created local solo match. No study rewards
+                // or equipment claims are fabricated for a test loadout.
+                if (localTest && this.fullStock) {
+                    const p=this._world.players[this.pid];
+                    this._world.testStock=true;
+                    Object.assign(p,{mag:AMMO.mag, reserve:AMMO.max, armor:50,
+                        charges:GEAR.maxCharges, charge:1, support:this.testSupport,
+                        heavy:this.testHeavy, heavyAmmo:GEAR.items[this.testHeavy].ammo});
+                    for (const kind of ['grenade','flash']) p.gear[kind]=GEAR.items[kind].hold;
+                }
                 this._lastEvent = 0;
                 this._seenFire = 0;
                 this.s = snapshot(this._world);
@@ -500,6 +528,7 @@ function createCapturePointComponent(BaseGameComponent) {
             // room: an open room's id, or 'new' to open one starting with the chosen match type.
             team(room) {
                 if (this.mode !== 'entry' || this._room) return;
+                this._controls.enterScreen();
                 this.closeLobby();
                 this._audio.unlock();
                 if (!this.nick.trim()) this.nick = this.tr('טייס ', 'Pilot ')+(10+Math.floor(Math.random()*90));
@@ -1202,7 +1231,7 @@ function createCapturePointComponent(BaseGameComponent) {
                 // Rank/XP is a local presentation profile (never sent to the server);
                 // a shared match counts once per match.
                 const key = this.net ? 'team:'+this._matchId : '';
-                if (!key || this._counted !== key) {
+                if (!s.testStock && (!key || this._counted !== key)) {
                     this._counted = key;
                     this.profile = {xp:this.profile.xp+xp, wins:this.profile.wins+(outcome === 'win' ? 1 : 0), matches:this.profile.matches+1};
                     setLocalStorage('captureProfile', this.profile);
@@ -1277,9 +1306,9 @@ function createCapturePointComponent(BaseGameComponent) {
                         this._audio.play('dry');
                         this._lastDry = now;
                     }
+                    this.ads = this._controls.rifleSights(input,dt,
+                        !me.reload && !me.recovery && !this.inShelter && !this._countdown && !this.aimNade);
                     sprint = input.sprint && (input.forward > .1) && !me.crouch;
-                    this.ads = this._controls.ads && !me.reload && !sprint && !this.inShelter;
-                    input.ads = this.ads;
                     input.touch = !!(this.touch || this.finger);
                     this.moveFx += (Math.min(1, Math.hypot(input.forward, input.right))-this.moveFx)*Math.min(1, dt*10);
                     // Footfalls follow the actual pace, alternating feet, by surface.
